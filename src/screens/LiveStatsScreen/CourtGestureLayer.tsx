@@ -254,7 +254,10 @@ const CourtGestureLayer = ({ pendingAction, targetTeam, onRecord, children, styl
     >
       {children}
       {showFeedback && (
-        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+        // Explicit 100% size: on web an absolutely-positioned <svg> is not stretched by
+        // top/bottom (replaced element) and falls back to its 150px intrinsic height,
+        // clipping the line to the top of the court.
+        <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
           {needsStart && hasStartZone && (
             <Line
               x1={gestureStart.x}
