@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { View, PanResponder, StyleSheet } from 'react-native';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { PointerEvent, StyleProp, ViewStyle } from 'react-native';
 import Svg, { Line, Circle } from 'react-native-svg';
 import { LIVE_ACTION_BY_KEY, MINE_ROWS, OPP_ROWS } from '../../data/liveStats';
 import type { LiveActionKey } from '../../data/liveStats';
@@ -11,8 +11,21 @@ const NET_AREA = 8;
 
 type ZoneHit = { zone: number; half: 'opp' | 'mine' };
 type LayoutSize = { width: number; height: number };
-type GestureStart = { x: number; y: number; zone: number | null };
+type GestureStart = {
+  x: number;
+  y: number;
+  zone: number | null;
+  // Action/team the start was picked for — an armed start is only reused for the same ones.
+  action: LiveActionKey;
+  team: 'mine' | 'opp' | null;
+  // True once the touch that picked the start zone has been released (two-tap mode).
+  armed: boolean;
+};
 type XY = { x: number; y: number };
+
+function isArmedFor(start: GestureStart, action: LiveActionKey | null, team: 'mine' | 'opp' | null): boolean {
+  return start.armed && start.zone !== null && start.action === action && start.team === team;
+}
 
 function getZoneHit(tx: number, ty: number, w: number, h: number): ZoneHit | null {
   const pad = SPACING.lg;
@@ -60,6 +73,8 @@ const CourtGestureLayer = ({ pendingAction, targetTeam, onRecord, children, styl
   // Screen-absolute offset of this View, used to convert pageX/pageY → local coords.
   // pageX/pageY in PanResponder events are reliable regardless of which child was touched.
   const pageOffsetRef    = useRef<XY>({ x: 0, y: 0 });
+  // True between grant and release/terminate — guards the async measure() callback.
+  const touchActiveRef   = useRef(false);
 
   // Latest-value refs read by the PanResponder (created once).
   useEffect(() => { pendingActionRef.current = pendingAction; }, [pendingAction]);
@@ -90,6 +105,7 @@ const CourtGestureLayer = ({ pendingAction, targetTeam, onRecord, children, styl
   };
 
   const clearGesture = (): void => {
+    touchActiveRef.current = false;
     startGesture(null);
     setCurrentXY(null);
   };
@@ -102,21 +118,50 @@ const CourtGestureLayer = ({ pendingAction, targetTeam, onRecord, children, styl
       onMoveShouldSetPanResponder:         () => pendingActionRef.current !== null,
 
       onPanResponderGrant: (evt) => {
-        const layout = layoutRef.current;
-        const action = pendingActionRef.current;
-        if (!layout || !action) return;
         // Use pageX/pageY (screen-absolute) converted to local coords.
         // locationX/Y can be relative to the child element that was touched, not this View.
-        const local = toLocal(evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-        let zone: number | null = null;
-        if (LIVE_ACTION_BY_KEY[action].needsStartZone) {
-          // Start zone is on the acting team's half; landing is on the opposing half.
-          const startHalf: 'mine' | 'opp' = targetTeamRef.current === 'opp' ? 'opp' : 'mine';
-          const hit = getZoneHit(local.x, local.y, layout.width, layout.height);
-          zone = hit && hit.half === startHalf ? hit.zone : null;
+        const { pageX, pageY } = evt.nativeEvent;
+        touchActiveRef.current = true;
+        const begin = (): void => {
+          if (!touchActiveRef.current) return;
+          const layout = layoutRef.current;
+          const action = pendingActionRef.current;
+          if (!layout || !action) return;
+          const team  = targetTeamRef.current;
+          const local = toLocal(pageX, pageY);
+          let zone: number | null = null;
+          if (LIVE_ACTION_BY_KEY[action].needsStartZone) {
+            // Start zone is on the acting team's half; landing is on the opposing half.
+            const startHalf: 'mine' | 'opp' = team === 'opp' ? 'opp' : 'mine';
+            const hit = getZoneHit(local.x, local.y, layout.width, layout.height);
+            zone = hit && hit.half === startHalf ? hit.zone : null;
+
+            // Two-tap mode: a start zone is already armed for this action → this touch
+            // is the landing tap (unless it lands on the start half again: re-pick start).
+            const armed = gestureStartRef.current;
+            if (zone === null && armed && isArmedFor(armed, action, team)) {
+              setCurrentXY(local);
+              return;
+            }
+          }
+          startGesture({ x: local.x, y: local.y, zone, action, team, armed: false });
+          setCurrentXY(local);
+        };
+        // The offset captured in onLayout can be stale (screen transition animation,
+        // content above the court resizing without this View re-laying out).
+        // Re-measure at the start of every gesture so start/end points match the finger.
+        const view = viewRef.current;
+        if (!view) {
+          begin();
+          return;
         }
-        startGesture({ x: local.x, y: local.y, zone });
-        setCurrentXY(local);
+        view.measure((_x, _y, width, height, offX, offY) => {
+          if (width > 0 && height > 0) {
+            layoutRef.current = { width, height };
+            pageOffsetRef.current = { x: offX, y: offY };
+          }
+          begin();
+        });
       },
 
       onPanResponderMove: (evt) => {
@@ -142,10 +187,22 @@ const CourtGestureLayer = ({ pendingAction, targetTeam, onRecord, children, styl
         const landingHalf: 'mine' | 'opp' = targetTeamRef.current === 'opp' ? 'mine' : 'opp';
         const startZone = needsStartZone ? start?.zone ?? null : null;
 
-        if (!landing || landing.half !== landingHalf || (needsStartZone && startZone === null)) {
+        const validLanding = landing !== null && landing.half === landingHalf;
+
+        // Start zone picked but not released on the opposing half (simple click, or
+        // drag aborted): keep the start armed and wait for a second tap on the landing zone.
+        if (!validLanding && needsStartZone && start && startZone !== null) {
+          touchActiveRef.current = false;
+          startGesture({ ...start, armed: true });
+          setCurrentXY({ x: start.x, y: start.y });
+          return;
+        }
+
+        if (!landing || !validLanding || (needsStartZone && startZone === null)) {
           clearGesture();
           return;
         }
+        clearGesture();
         onRecordRef.current(landing.zone, startZone);
       },
 
@@ -153,13 +210,48 @@ const CourtGestureLayer = ({ pendingAction, targetTeam, onRecord, children, styl
     })
   ).current;
 
-  // Feedback hidden as soon as no action is pending (stale gesture state is overwritten on next grant).
-  const showFeedback = pendingAction !== null && gestureStart !== null && currentXY !== null;
+  // Two-tap mode with a mouse (web/PC): once a start zone is armed, the dashed line
+  // follows the hovering cursor until the second click. Touch has no hover, so ignored.
+  const handlePointerMove = useCallback((evt: PointerEvent) => {
+    if (touchActiveRef.current) return; // a press is in progress — PanResponder handles it
+    if (evt.nativeEvent.pointerType !== 'mouse') return;
+    const start = gestureStartRef.current;
+    if (!start || !isArmedFor(start, pendingActionRef.current, targetTeamRef.current)) return;
+    setCurrentXY({
+      x: evt.nativeEvent.pageX - pageOffsetRef.current.x,
+      y: evt.nativeEvent.pageY - pageOffsetRef.current.y,
+    });
+  }, []);
+
+  // Cursor left the court: collapse the line back onto the armed start point.
+  const handlePointerLeave = useCallback(() => {
+    if (touchActiveRef.current) return;
+    const start = gestureStartRef.current;
+    if (!start || !isArmedFor(start, pendingActionRef.current, targetTeamRef.current)) return;
+    setCurrentXY({ x: start.x, y: start.y });
+  }, []);
+
+  // Feedback only for a gesture started with the current action/team (a stale armed start
+  // from a cancelled action is hidden, and ignored by the next grant via isArmedFor).
+  const showFeedback =
+    pendingAction !== null &&
+    gestureStart !== null &&
+    currentXY !== null &&
+    gestureStart.action === pendingAction &&
+    gestureStart.team === targetTeam;
   const needsStart   = pendingAction !== null && !!LIVE_ACTION_BY_KEY[pendingAction].needsStartZone;
   const hasStartZone = gestureStart !== null && gestureStart.zone !== null;
 
   return (
-    <View ref={viewRef} style={style} onLayout={handleLayout} {...panResponder.panHandlers}>
+    <View
+      ref={viewRef}
+      style={style}
+      collapsable={false}
+      onLayout={handleLayout}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      {...panResponder.panHandlers}
+    >
       {children}
       {showFeedback && (
         <Svg style={StyleSheet.absoluteFill} pointerEvents="none">

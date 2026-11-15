@@ -318,7 +318,7 @@ const LiveStatsScreen = ({ team }: Props) => {
         <View style={styles.gestureInstructionBar}>
           <Text style={styles.gestureInstructionText}>
             {LIVE_ACTION_BY_KEY[pendingAction].needsStartZone
-              ? `${LIVE_ACTION_BY_KEY[pendingAction].label} — glissez depuis votre camp vers l'adversaire`
+              ? `${LIVE_ACTION_BY_KEY[pendingAction].label} — glissez ou touchez la zone de départ puis la zone d'arrivée`
               : `${LIVE_ACTION_BY_KEY[pendingAction].label} — touchez la zone d'arrivée`}
           </Text>
           <TouchableOpacity
