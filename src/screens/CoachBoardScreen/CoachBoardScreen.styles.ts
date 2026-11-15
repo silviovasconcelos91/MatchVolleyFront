@@ -104,6 +104,52 @@ export const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
+  // ── Onglets boards 1 → 5 ──
+  boardTabs: {
+    flexDirection: 'row',
+    gap: SPACING.xs,
+  },
+  // Paysage : panneau latéral étroit → retour à la ligne si besoin
+  boardTabsWrap: {
+    flexWrap: 'wrap',
+  },
+  boardTab: {
+    flex: 1,
+    minWidth: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bgInput,
+  },
+  boardTabOn: {
+    borderColor: COLORS.blue,
+    backgroundColor: COLORS.blue,
+  },
+  boardTabText: {
+    fontSize: FONT_SIZE.md,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  boardTabTextOn: {
+    color: COLORS.bgApp,
+  },
+  // Pastille « board modifié »
+  boardTabDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.yellow,
+  },
+  boardTabDotOn: {
+    backgroundColor: COLORS.bgApp,
+  },
+
   // ── Boutons ──
   actionBtn: {
     flexDirection: 'row',

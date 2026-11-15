@@ -1,8 +1,11 @@
-import React, { createContext, useContext, useReducer } from 'react';
+import React, { createContext, useContext, useMemo, useReducer } from 'react';
 import { BACK_ROW_POSITIONS } from '../data/players';
 import type { Player, ActionKey, PlayerRole } from '../data/players';
 import { FORMAT_CONFIG } from '../data/matchFormat';
 import type { MatchFormat } from '../data/matchFormat';
+import { boardReducer, initHistory } from '../screens/CoachBoardScreen/boardReducer';
+import type { BoardHistory } from '../screens/CoachBoardScreen/boardReducer';
+import type { BoardContent } from '../screens/CoachBoardScreen/CoachBoardScreen.types';
 
 const ACTION_TYPES = {
   // Configuration du match
@@ -37,7 +40,16 @@ const ACTION_TYPES = {
 
   // Malus
   APPLY_MALUS:        'APPLY_MALUS',        // pénalité de points sur une équipe
+
+  // Board entraîneur (5 boards locaux, conservés jusqu'à la fin du match)
+  BOARD_COMMIT:       'BOARD_COMMIT',       // nouveau contenu du board actif
+  BOARD_UNDO:         'BOARD_UNDO',         // annuler sur le board actif
+  BOARD_REDO:         'BOARD_REDO',         // rétablir sur le board actif
+  BOARD_SELECT:       'BOARD_SELECT',       // changer de board actif
 } as const;
+
+// Nombre de boards entraîneur comparables (onglets 1 → N).
+export const COACH_BOARD_COUNT = 5;
 
 // true → +1 mon équipe (point) / false → +1 adversaire (faute)
 const ACTION_IS_MINE: Record<ActionKey, boolean> = {
@@ -116,6 +128,10 @@ export type MatchState = {
   matchHistory: MatchHistoryEvent[]; // historique complet inter-sets (jamais vidé)
   setResults: SetResult[];           // résultats des sets terminés
   lastSetStartPositionMap: Record<number, number>; // positionMap du dernier SetSetupScreen confirmé
+  // Boards entraîneur : null = jamais modifié (affiché avec les positions live).
+  // Purement local, jamais envoyé au backend ; vidé au RESET_MATCH.
+  coachBoards: (BoardHistory | null)[];
+  activeCoachBoard: number;
 };
 
 type ValidateRosterPayload = {
@@ -131,6 +147,11 @@ type AssignSetRolesPayload = {
   liberoActive: boolean;                 // false = libero joue comme joueur normal ce set
   newLiberoId?: number | null;           // désigner un libero si aucun n'était au roster
   opponentServesFirst: boolean;          // true = adversaire sert en premier ce set
+};
+
+type BoardCommitPayload = {
+  content: BoardContent;
+  base: BoardContent; // contenu de départ si le board n'a jamais été modifié (positions live)
 };
 
 type MatchAction =
@@ -150,7 +171,11 @@ type MatchAction =
   | { type: typeof ACTION_TYPES.CLOSE_SET_BANNER }
   | { type: typeof ACTION_TYPES.RESET_MATCH }
   | { type: typeof ACTION_TYPES.APPLY_MALUS; payload: { target: 'me' | 'opp'; amount: 1 | 2 } }
-  | { type: typeof ACTION_TYPES.FORCE_END_SET };
+  | { type: typeof ACTION_TYPES.FORCE_END_SET }
+  | { type: typeof ACTION_TYPES.BOARD_COMMIT; payload: BoardCommitPayload }
+  | { type: typeof ACTION_TYPES.BOARD_UNDO }
+  | { type: typeof ACTION_TYPES.BOARD_REDO }
+  | { type: typeof ACTION_TYPES.BOARD_SELECT; payload: { index: number } };
 
 type MatchContextValue = {
   state: MatchState;
@@ -172,6 +197,10 @@ type MatchContextValue = {
     resetMatch:      () => void;
     applyMalus:      (payload: { target: 'me' | 'opp'; amount: 1 | 2 }) => void;
     forceEndSet:     () => void;
+    boardCommit:     (payload: BoardCommitPayload) => void;
+    boardUndo:       () => void;
+    boardRedo:       () => void;
+    boardSelect:     (index: number) => void;
   };
 };
 
@@ -203,6 +232,8 @@ const initialState: MatchState = {
   matchHistory:        [],
   setResults:          [],
   lastSetStartPositionMap: {},
+  coachBoards:         Array.from({ length: COACH_BOARD_COUNT }, () => null),
+  activeCoachBoard:    0,
 };
 
 const toMatchPlayer = (player: Player, tacticalRole: string): MatchPlayer => ({
@@ -696,9 +727,37 @@ function matchReducer(state: MatchState, action: MatchAction): MatchState {
       };
     }
 
+    case ACTION_TYPES.BOARD_COMMIT: {
+      const current = state.coachBoards[state.activeCoachBoard] ?? initHistory(action.payload.base);
+      return withActiveBoard(state, boardReducer(current, { type: 'COMMIT', content: action.payload.content }));
+    }
+
+    case ACTION_TYPES.BOARD_UNDO:
+    case ACTION_TYPES.BOARD_REDO: {
+      const current = state.coachBoards[state.activeCoachBoard];
+      if (!current) return state;
+      const type = action.type === ACTION_TYPES.BOARD_UNDO ? 'UNDO' : 'REDO';
+      return withActiveBoard(state, boardReducer(current, { type }));
+    }
+
+    case ACTION_TYPES.BOARD_SELECT: {
+      const { index } = action.payload;
+      if (index < 0 || index >= COACH_BOARD_COUNT || index === state.activeCoachBoard) return state;
+      return { ...state, activeCoachBoard: index };
+    }
+
     default:
       return state;
   }
+}
+
+// Remplace l'historique du board actif (inchangé → même état, pas de re-render).
+function withActiveBoard(state: MatchState, next: BoardHistory): MatchState {
+  if (next === state.coachBoards[state.activeCoachBoard]) return state;
+  return {
+    ...state,
+    coachBoards: state.coachBoards.map((b, i) => (i === state.activeCoachBoard ? next : b)),
+  };
 }
 
 const MatchContext = createContext<MatchContextValue | null>(null);
@@ -706,7 +765,8 @@ const MatchContext = createContext<MatchContextValue | null>(null);
 export const MatchProvider = ({ children }: { children: React.ReactNode }) => {
   const [state, dispatch] = useReducer(matchReducer, initialState);
 
-  const actions: MatchContextValue['actions'] = {
+  // dispatch est stable : actions mémorisées une fois (callbacks stables pour les enfants).
+  const actions: MatchContextValue['actions'] = useMemo(() => ({
     setupMatch:      (payload) => dispatch({ type: ACTION_TYPES.SETUP_MATCH,      payload }),
     clearMatchSetup: ()        => dispatch({ type: ACTION_TYPES.CLEAR_MATCH_SETUP }),
     validateRoster:  (payload) => dispatch({ type: ACTION_TYPES.VALIDATE_ROSTER,  payload }),
@@ -724,7 +784,11 @@ export const MatchProvider = ({ children }: { children: React.ReactNode }) => {
     resetMatch:      ()        => dispatch({ type: ACTION_TYPES.RESET_MATCH }),
     applyMalus:      (payload) => dispatch({ type: ACTION_TYPES.APPLY_MALUS, payload }),
     forceEndSet:     ()        => dispatch({ type: ACTION_TYPES.FORCE_END_SET }),
-  };
+    boardCommit:     (payload) => dispatch({ type: ACTION_TYPES.BOARD_COMMIT, payload }),
+    boardUndo:       ()        => dispatch({ type: ACTION_TYPES.BOARD_UNDO }),
+    boardRedo:       ()        => dispatch({ type: ACTION_TYPES.BOARD_REDO }),
+    boardSelect:     (index)   => dispatch({ type: ACTION_TYPES.BOARD_SELECT, payload: { index } }),
+  }), []);
 
   return (
     <MatchContext.Provider value={{ state, actions }}>

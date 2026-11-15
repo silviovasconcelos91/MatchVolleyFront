@@ -3,23 +3,23 @@
 //  Tableau tactique ouvert pendant le match : déplacer les joueurs,
 //  dessiner (crayon / flèche), gommer, annuler / rétablir.
 //  Pré-rempli avec les positions réelles du set (MatchContext).
-//  État purement local : rien n'est enregistré, tout est perdu à la fermeture.
+//  5 boards (onglets 1 → 5) pour comparer des positions : gardés dans MatchContext
+//  jusqu'à la fin du match, jamais envoyés au backend.
 //  Portrait : mon demi-terrain (terrain complet si adversaires affichés).
 //  Paysage  : terrain complet, outils à gauche, actions à droite.
 // ─────────────────────────────────────────────
 
-import React, { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useMatch } from '../../context/MatchContext';
+import { useMatch, COACH_BOARD_COUNT } from '../../context/MatchContext';
 import { FORMAT_CONFIG } from '../../data/matchFormat';
 import { COLORS, getPositionColor } from '../../constants/theme';
 import BoardStage from './BoardStage';
 import BoardClearSheet from './BoardClearSheet';
 import type { ClearChoice } from './BoardClearSheet';
-import { boardReducer, initHistory } from './boardReducer';
 import { zonePoint } from './boardGeometry';
 import type { BoardContent, BoardToken, BoardTool, CourtPoint } from './CoachBoardScreen.types';
 import { styles } from './CoachBoardScreen.styles';
@@ -57,8 +57,8 @@ const STROKE_WIDTHS: { width: number; label: string }[] = [
 ];
 
 const CoachBoardScreen = ({ onClose }: Props) => {
-  const { state: matchState } = useMatch();
-  const { matchPlayers, format, myScore, oppScore, setNum } = matchState;
+  const { state: matchState, actions: matchActions } = useMatch();
+  const { matchPlayers, format, myScore, oppScore, setNum, coachBoards, activeCoachBoard } = matchState;
   const cfg = FORMAT_CONFIG[format];
 
   const { width, height } = useWindowDimensions();
@@ -110,12 +110,13 @@ const CoachBoardScreen = ({ onClose }: Props) => {
     return positions;
   }, [matchPlayers, cfg]);
 
-  const [history, dispatch] = useReducer(
-    boardReducer,
-    livePositions,
-    (positions): ReturnType<typeof initHistory> => initHistory({ positions, strokes: [] }),
-  );
-  const content = history.present;
+  // Board jamais modifié : affiché avec les positions live du moment.
+  const liveContent: BoardContent = useMemo(() => ({ positions: livePositions, strokes: [] }), [livePositions]);
+
+  // Les 5 boards vivent dans MatchContext : ils survivent à la fermeture du board
+  // et au changement d'onglet, et sont vidés à la fin du match (RESET_MATCH).
+  const savedHistory = coachBoards[activeCoachBoard] ?? null;
+  const content = savedHistory?.present ?? liveContent;
 
   const [tool, setTool] = useState<BoardTool>('move');
   const [color, setColor] = useState<string>(COLORS.courtLine);
@@ -123,9 +124,11 @@ const CoachBoardScreen = ({ onClose }: Props) => {
   const [showOpp, setShowOpp] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
 
-  const commit = useCallback((next: BoardContent) => dispatch({ type: 'COMMIT', content: next }), []);
-  const undo = useCallback(() => dispatch({ type: 'UNDO' }), []);
-  const redo = useCallback(() => dispatch({ type: 'REDO' }), []);
+  const { boardCommit, boardUndo: undo, boardRedo: redo, boardSelect } = matchActions;
+  const commit = useCallback(
+    (next: BoardContent) => boardCommit({ content: next, base: liveContent }),
+    [boardCommit, liveContent],
+  );
   const resetToLive = useCallback(
     () => commit({ ...content, positions: livePositions }),
     [commit, content, livePositions],
@@ -138,8 +141,8 @@ const CoachBoardScreen = ({ onClose }: Props) => {
     else commit({ positions: livePositions, strokes: [] });
   };
 
-  const canUndo = history.past.length > 0;
-  const canRedo = history.future.length > 0;
+  const canUndo = (savedHistory?.past.length ?? 0) > 0;
+  const canRedo = (savedHistory?.future.length ?? 0) > 0;
   const drawing = tool === 'pen' || tool === 'arrow';
   const isLandscape = orientation === 'landscape';
 
@@ -218,8 +221,34 @@ const CoachBoardScreen = ({ onClose }: Props) => {
     </View>
   );
 
+  // Onglets 1 → 5 : un tap bascule de board ; point = board déjà modifié.
+  const boardTabs = (
+    <View style={[styles.boardTabs, isLandscape && styles.boardTabsWrap]} accessibilityRole="tablist">
+      {Array.from({ length: COACH_BOARD_COUNT }, (_, i) => {
+        const on = i === activeCoachBoard;
+        const used = coachBoards[i] != null;
+        return (
+          <TouchableOpacity
+            key={i}
+            style={[styles.boardTab, on && styles.boardTabOn]}
+            onPress={() => boardSelect(i)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`Board ${i + 1}${used ? ', modifié' : ''}`}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.boardTabText, on && styles.boardTabTextOn]}>{i + 1}</Text>
+            {used && <View style={[styles.boardTabDot, on && styles.boardTabDotOn]} />}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
   const stage = (
     <BoardStage
+      // Remonté à chaque changement de board : aucun geste en cours ne déborde sur l'autre.
+      key={activeCoachBoard}
       content={content}
       tokens={tokens}
       showOpp={showOpp}
@@ -251,6 +280,7 @@ const CoachBoardScreen = ({ onClose }: Props) => {
                 {myScore} <Text style={styles.scoreOpp}>– {oppScore}</Text>
               </Text>
             </View>
+            {boardTabs}
             {palette}
             {labeledButton('account-group', 'Adversaires', () => setShowOpp(v => !v), { on: showOpp, full: true })}
             {labeledButton('restore', 'Rotation live', resetToLive, { full: true })}
@@ -269,6 +299,7 @@ const CoachBoardScreen = ({ onClose }: Props) => {
             </View>
             {labeledButton('restore', 'Rotation live', resetToLive)}
           </View>
+          {boardTabs}
           <Text style={styles.hint}>{TOOL_HINT[tool]}</Text>
           {stage}
           {palette}
