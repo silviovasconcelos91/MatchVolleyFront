@@ -42,6 +42,8 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
   // ── Équipes : création équipe ──
   const [teamForm, setTeamForm]         = useState<TeamForm>(emptyTeamForm());
   const [teamFormOpen, setTeamFormOpen] = useState(false);
+  // Création d'équipe lancée depuis l'onglet Joueurs → y revenir après succès
+  const [returnToPlayers, setReturnToPlayers] = useState(false);
 
   // ── Équipes : gestion roster ──
   const [selectedTeamId, setSelectedTeamId]             = useState<number | null>(null);
@@ -113,8 +115,11 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
   // ══════════════════════════════════════════
 
   const openCreatePlayer = () => {
+    if (teams.length === 0) return;
     setEditingPlayerId(null);
-    setPlayerForm(emptyPlayerForm());
+    // Une seule équipe disponible → pré-sélectionnée par défaut
+    const defaultTeamIds = teams.length === 1 ? [teams[0].id] : [];
+    setPlayerForm({ ...emptyPlayerForm(), teamIds: defaultTeamIds });
     setError(null);
     setPlayerFormOpen(true);
   };
@@ -128,6 +133,15 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
   };
 
   const closePlayerForm = () => { setPlayerFormOpen(false); setError(null); };
+
+  // Aucune équipe → redirige vers l'onglet Équipes avec le formulaire ouvert
+  const goCreateTeam = () => {
+    setTab('teams');
+    setPlayerFormOpen(false);
+    setTeamFormOpen(true);
+    setReturnToPlayers(true);
+    setError(null);
+  };
 
   const handleSavePlayer = async () => {
     if (!playerForm.name.trim() || !playerForm.numero.trim() || playerForm.teamIds.length === 0) return;
@@ -266,6 +280,10 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
       teamActions.reload();
       setTeamFormOpen(false);
       setTeamForm(emptyTeamForm());
+      if (returnToPlayers) {
+        setTab('players');
+        setReturnToPlayers(false);
+      }
     } catch { setError('Erreur réseau.'); }
     finally  { setLoading(false); }
   };
@@ -335,7 +353,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
             <TouchableOpacity
               key={t}
               style={[styles.tabItem, tab === t && styles.tabItemActive]}
-              onPress={() => { setTab(t); setPlayerFormOpen(false); setTeamFormOpen(false); setError(null); }}
+              onPress={() => { setTab(t); setPlayerFormOpen(false); setTeamFormOpen(false); setReturnToPlayers(false); setError(null); }}
             >
               <Text style={[styles.tabLabel, tab === t && styles.tabLabelActive]}>
                 {t === 'players' ? 'Joueurs' : 'Équipes'}
@@ -403,7 +421,22 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
         {/* ═══════════════ JOUEURS ═══════════════ */}
         {selectedTeamId === null && tab === 'players' && (
           <>
-            {!playerFormOpen && (
+            {!playerFormOpen && teams.length === 0 && teamState.loading && (
+              <ActivityIndicator color={COLORS.blue} style={styles.teamsLoader} />
+            )}
+
+            {!playerFormOpen && teams.length === 0 && !teamState.loading && (
+              <View style={styles.noTeamCard}>
+                <Text style={styles.noTeamText}>
+                  Créez d'abord une équipe pour pouvoir ajouter des joueurs.
+                </Text>
+                <TouchableOpacity style={styles.addBtn} onPress={goCreateTeam}>
+                  <Text style={styles.addBtnText}>+ Créer une équipe</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {!playerFormOpen && teams.length > 0 && (
               <TouchableOpacity style={styles.addBtn} onPress={openCreatePlayer}>
                 <Text style={styles.addBtnText}>+ Nouveau joueur</Text>
               </TouchableOpacity>
@@ -552,7 +585,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
                 </View>
 
                 <View style={styles.formActions}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={() => { setTeamFormOpen(false); setTeamForm(emptyTeamForm()); }}>
+                  <TouchableOpacity style={styles.cancelBtn} onPress={() => { setTeamFormOpen(false); setTeamForm(emptyTeamForm()); setReturnToPlayers(false); }}>
                     <Text style={styles.cancelBtnText}>Annuler</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -677,6 +710,15 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md, paddingVertical: SPACING.sm, alignItems: 'center', marginBottom: SPACING.md,
   },
   addBtnText: { fontSize: FONT_SIZE.md, color: COLORS.blue, fontWeight: '500' },
+
+  teamsLoader: { marginVertical: SPACING.md },
+  noTeamCard: {
+    backgroundColor: COLORS.bgCard, borderRadius: RADIUS.lg, borderWidth: 1,
+    borderColor: COLORS.border, padding: SPACING.lg, marginBottom: SPACING.md,
+  },
+  noTeamText: {
+    fontSize: FONT_SIZE.md, color: COLORS.textMuted, textAlign: 'center', marginBottom: SPACING.md,
+  },
 
   formCard: {
     backgroundColor: COLORS.bgCard, borderRadius: RADIUS.lg, borderWidth: 1,
