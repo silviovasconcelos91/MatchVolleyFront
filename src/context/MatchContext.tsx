@@ -47,6 +47,9 @@ const ACTION_TYPES = {
   BOARD_UNDO:         'BOARD_UNDO',         // annuler sur le board actif
   BOARD_REDO:         'BOARD_REDO',         // rétablir sur le board actif
   BOARD_SELECT:       'BOARD_SELECT',       // changer de board actif
+
+  // Bloc-notes du match (local, vidé à la fin du match)
+  SET_NOTES:          'SET_NOTES',          // remplace le texte des notes
 } as const;
 
 // Nombre de boards entraîneur comparables (onglets 1 → N).
@@ -133,6 +136,8 @@ export type MatchState = {
   // Purement local, jamais envoyé au backend ; vidé au RESET_MATCH.
   coachBoards: (BoardHistory | null)[];
   activeCoachBoard: number;
+  // Bloc-notes libre (joueurs faibles, remarques…). Local, jamais envoyé ; vidé au RESET_MATCH.
+  notes: string;
 };
 
 type ValidateRosterPayload = {
@@ -177,7 +182,8 @@ type MatchAction =
   | { type: typeof ACTION_TYPES.BOARD_COMMIT; payload: BoardCommitPayload }
   | { type: typeof ACTION_TYPES.BOARD_UNDO }
   | { type: typeof ACTION_TYPES.BOARD_REDO }
-  | { type: typeof ACTION_TYPES.BOARD_SELECT; payload: { index: number } };
+  | { type: typeof ACTION_TYPES.BOARD_SELECT; payload: { index: number } }
+  | { type: typeof ACTION_TYPES.SET_NOTES; payload: { notes: string } };
 
 type MatchContextValue = {
   state: MatchState;
@@ -204,6 +210,7 @@ type MatchContextValue = {
     boardUndo:       () => void;
     boardRedo:       () => void;
     boardSelect:     (index: number) => void;
+    setNotes:        (notes: string) => void;
   };
 };
 
@@ -237,6 +244,7 @@ const initialState: MatchState = {
   lastSetStartPositionMap: {},
   coachBoards:         Array.from({ length: COACH_BOARD_COUNT }, () => null),
   activeCoachBoard:    0,
+  notes:               '',
 };
 
 const toMatchPlayer = (player: Player, tacticalRole: string): MatchPlayer => ({
@@ -727,6 +735,9 @@ function matchReducer(state: MatchState, action: MatchAction): MatchState {
       };
     }
 
+    case ACTION_TYPES.SET_NOTES:
+      return { ...state, notes: action.payload.notes };
+
     case ACTION_TYPES.FORCE_END_SET: {
       const winner: SetWinner =
         state.myScore > state.oppScore ? 'me' :
@@ -803,6 +814,7 @@ export const MatchProvider = ({ children }: { children: React.ReactNode }) => {
     boardUndo:       ()        => dispatch({ type: ACTION_TYPES.BOARD_UNDO }),
     boardRedo:       ()        => dispatch({ type: ACTION_TYPES.BOARD_REDO }),
     boardSelect:     (index)   => dispatch({ type: ACTION_TYPES.BOARD_SELECT, payload: { index } }),
+    setNotes:        (notes)   => dispatch({ type: ACTION_TYPES.SET_NOTES, payload: { notes } }),
   }), []);
 
   return (

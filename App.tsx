@@ -57,6 +57,7 @@ import LiveStatsScreen from './src/screens/LiveStatsScreen';
 import LiveStatsSummaryScreen from './src/screens/LiveStatsSummaryScreen';
 import LiveMatchAnalysisScreen from './src/screens/LiveMatchAnalysisScreen';
 import LivePositionSetupTab from './src/screens/LivePositionSetupTab';
+import LiveNotesTab from './src/screens/LiveNotesTab';
 import { LiveStatsProvider } from './src/context/LiveStatsContext';
 import { LiveBroadcastProvider } from './src/context/LiveBroadcastContext';
 import LiveOverlayScreen, { getLiveOverlayRoute } from './src/screens/LiveOverlayScreen';
@@ -69,13 +70,14 @@ import LoginScreen    from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
 
 // ── Onglets du mode saisie temps réel ──
-type LiveTabId = 'live' | 'position' | 'setup' | 'graph' | 'stats';
+type LiveTabId = 'live' | 'position' | 'setup' | 'graph' | 'stats' | 'notes';
 const LIVE_TABS: { id: LiveTabId; label: string; activeColor: string }[] = [
   { id: 'live',     label: 'Saisie',    activeColor: COLORS.green  },
   { id: 'position', label: '5-1',       activeColor: COLORS.yellow },
   { id: 'setup',    label: 'Positions', activeColor: COLORS.yellow },
   { id: 'graph',    label: 'Graphe',    activeColor: COLORS.blue   },
   { id: 'stats',    label: 'Stats',     activeColor: COLORS.blue   },
+  { id: 'notes',    label: 'Notes',     activeColor: COLORS.textSecondary },
 ];
 
 // ── Auth gate: renders auth screens or app based on session state ──
@@ -334,6 +336,7 @@ const AppContent = () => {
                     {liveTab === 'setup'    && <LivePositionSetupTab />}
                     {liveTab === 'graph'    && <GraphScreen />}
                     {liveTab === 'stats'    && <LiveStatsSummaryScreen />}
+                    {liveTab === 'notes'    && <LiveNotesTab />}
                   </View>
                 </>
               )}
