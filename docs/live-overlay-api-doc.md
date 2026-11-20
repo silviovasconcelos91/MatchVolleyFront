@@ -441,7 +441,7 @@ Utilisé par `PUT /live-sessions/{id}/snapshot` et par la soumission finale `POS
 
 | Champ | Type | Description |
 |---|---|---|
-| `setNumber` | `number` | Numéro du set (1–5) |
+| `setNumber` | `number` | Numéro du set (1–10) |
 | `scoreTeam` | `number` | Points de mon équipe dans ce set (dérivé des events) |
 | `scoreOpp` | `number` | Points adversaire dans ce set (dérivé des events) |
 | `wonBy` | `"mine"` \| `"opp"` \| `null` | `null` si set en cours ou scores égaux |

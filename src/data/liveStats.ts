@@ -102,7 +102,7 @@ export const LIVE_ZONE_DISPLAY_ORDER: number[] = [4, 3, 2, 5, 6, 1];
 // Un événement saisi. Pour l'adversaire, playerId = numéro de maillot.
 export type LiveStatEvent = {
   id: string;
-  setNumber: number;      // numéro du set (1-5)
+  setNumber: number;      // numéro du set (1-10 : un set à égalité peut mener à un 6e set)
   team: LiveTeam;
   playerId: number;       // id joueur (mine) ou numéro maillot (opp)
   jersey: number;         // numéro affiché

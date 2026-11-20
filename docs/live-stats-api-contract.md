@@ -30,7 +30,7 @@ Content-Type: application/json
 
 | Champ | Type | Description |
 |---|---|---|
-| `setNumber` | `number` | Numéro du set (1–5) |
+| `setNumber` | `number` | Numéro du set (1–10) |
 | `scoreTeam` | `number` | Points de mon équipe dans ce set (dérivé des events, malus déduits) |
 | `scoreOpp` | `number` | Points adversaire dans ce set (dérivé des events, malus déduits) |
 | `wonBy` | `"mine"` \| `"opp"` \| `null` | `null` si set en cours ou scores égaux |
