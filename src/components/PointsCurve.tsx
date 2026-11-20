@@ -19,7 +19,7 @@ export const markerColor = (team: CurveMarker['team']): string =>
   team === 'mine' ? COLORS.yellow : COLORS.pink;
 
 type Props = {
-  points:     CurvePoint[];   // commence par { x: 0, y: 0 }
+  points:     CurvePoint[];   // commence au score de départ (0-0, négatif si malus)
   size:       number;         // côté du carré SVG
   pad:        number;
   finalScore: { my: number; opp: number };  // dimensionne l'échelle (min 25)
@@ -35,8 +35,11 @@ const PointsCurve = ({
   fontSize = 9, dotRadius = 3, lineWidth = 2, bgColor = COLORS.bgApp, markers = [],
 }: Props) => {
   const maxVal = Math.max(25, finalScore.my + 3, finalScore.opp + 3);
-  const toX = (v: number) => pad + (v / maxVal) * (size - pad * 2);
-  const toY = (v: number) => size - pad - (v / maxVal) * (size - pad * 2);
+  // Malus : un set peut démarrer sous zéro (ex. -2) → l'échelle descend jusque-là.
+  const minVal = Math.min(0, ...points.map(p => Math.min(p.x, p.y)));
+  const span = maxVal - minVal;
+  const toX = (v: number) => pad + ((v - minVal) / span) * (size - pad * 2);
+  const toY = (v: number) => size - pad - ((v - minVal) / span) * (size - pad * 2);
 
   const polylinePoints = points.map(p => `${toX(p.x)},${toY(p.y)}`).join(' ');
   const axisLabels = [0, 5, 10, 15, 20, 25].filter(v => v <= maxVal);

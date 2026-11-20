@@ -10,14 +10,16 @@ type Props = {
   finalMyScore: number;
   finalOppScore: number;
   timeouts?: { team: 'mine' | 'opp'; myScore: number; oppScore: number }[];
+  startScore?: { myScore: number; oppScore: number }; // score avant le 1er point (négatif si malus)
 };
 
 const PAD = 28;
+const ZERO_SCORE = { myScore: 0, oppScore: 0 };
 
-const SetGraph = ({ timeline, finalMyScore, finalOppScore, timeouts = [] }: Props) => {
+const SetGraph = ({ timeline, finalMyScore, finalOppScore, timeouts = [], startScore = ZERO_SCORE }: Props) => {
   const contentWidth = useContentWidth();
   const GRAPH_SIZE = contentWidth - SPACING.xl * 2 - SPACING.md * 2 - 2;
-  const points = [{ x: 0, y: 0 }, ...timeline.map(e => ({ x: e.myScore ?? 0, y: e.oppScore ?? 0 }))];
+  const points = [{ x: startScore.myScore, y: startScore.oppScore }, ...timeline.map(e => ({ x: e.myScore ?? 0, y: e.oppScore ?? 0 }))];
   const markers: CurveMarker[] = timeouts.map(t => ({ x: t.myScore, y: t.oppScore, team: t.team }));
 
   return (

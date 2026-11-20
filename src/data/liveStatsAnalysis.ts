@@ -56,6 +56,8 @@ export type SetAnalysis = {
   stats: ScopeStats;
   timeline: TimelineEntry[];
   timeouts?: SetTimeout[]; // optionnel : absent sur un backend antérieur aux temps morts
+  // Score avant le 1er point : 0-0, ou négatif si malus (ex. -2/0). Absent sur un backend antérieur.
+  startScore?: { myScore: number; oppScore: number };
 };
 
 export type PlayerSetStats = {

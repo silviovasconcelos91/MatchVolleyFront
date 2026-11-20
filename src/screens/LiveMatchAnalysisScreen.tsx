@@ -289,6 +289,7 @@ const SetsTab = ({ data }: SetsTabProps) => {
                       finalMyScore={set.myScore}
                       finalOppScore={set.oppScore}
                       timeouts={set.timeouts}
+                      startScore={set.startScore}
                     />
 
                     <Text style={[styles.timelineLabel, { marginTop: SPACING.md }]}>JOURNAL DU SET</Text>
@@ -297,7 +298,7 @@ const SetsTab = ({ data }: SetsTabProps) => {
                       const timeoutsBefore = (set.timeouts ?? []).filter(t => t.afterPoint === i);
                       const isMine      = entry.playerId !== null;
                       const scored      = i === 0
-                        ? entry.myScore > 0
+                        ? entry.myScore > (set.startScore?.myScore ?? 0)
                         : entry.myScore > set.timeline[i - 1].myScore;
                       const playerName  = entry.playerId !== null
                         ? (playerNameMap.get(entry.playerId) ?? `#${entry.playerId}`)
