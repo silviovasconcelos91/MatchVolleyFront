@@ -31,8 +31,8 @@ Content-Type: application/json
 | Champ | Type | Description |
 |---|---|---|
 | `setNumber` | `number` | Numéro du set (1–5) |
-| `scoreTeam` | `number` | Points de mon équipe dans ce set (dérivé des events) |
-| `scoreOpp` | `number` | Points adversaire dans ce set (dérivé des events) |
+| `scoreTeam` | `number` | Points de mon équipe dans ce set (dérivé des events, malus déduits) |
+| `scoreOpp` | `number` | Points adversaire dans ce set (dérivé des events, malus déduits) |
 | `wonBy` | `"mine"` \| `"opp"` \| `null` | `null` si set en cours ou scores égaux |
 | `events` | `EventPayload[]` | Events du set, ordonnés par `sequence` (repart à 1 par set) |
 
@@ -43,11 +43,12 @@ Content-Type: application/json
 | `id` | `string` | ID unique de l'event |
 | `sequence` | `number` | Ordre dans le set (commence à 1) |
 | `ts` | `number` | Timestamp UNIX ms (horloge locale app) |
-| `team` | `"mine"` \| `"opp"` | Équipe qui réalise l'action |
-| `player` | `PlayerPayload` | Joueur |
+| `team` | `"mine"` \| `"opp"` | Équipe qui réalise l'action. Temps mort : équipe qui le demande. Malus : équipe pénalisée |
+| `player` | `PlayerPayload` \| `null` | Joueur. `null` pour un temps mort ou un malus |
 | `action` | `ActionPayload` | Action réalisée |
 | `trajectory` | `TrajectoryPayload` \| `null` | `null` si action sans zone |
-| `scoredFor` | `"mine"` \| `"opp"` \| `null` | Règle : `point` → team, `fault` → adversaire, `neutral` → `null` |
+| `scoredFor` | `"mine"` \| `"opp"` \| `null` | Règle : `point` → team, `fault` → adversaire, `neutral` / `malus` → `null` |
+| `malusAmount` | `1` \| `2` \| `null` | Malus uniquement : points **retirés** à `team`. `null` pour tout autre event |
 
 ### `PlayerPayload`
 
@@ -63,9 +64,9 @@ Content-Type: application/json
 
 | Champ | Type | Valeurs |
 |---|---|---|
-| `key` | `string` | `attack_pt`, `ace`, `block_pt`, `relance_pt`, `attack_fault`, `serve_fault`, `recv_fault`, `fault`, `good_recv`, `bad_recv`, `block_touch`, `serve_in`, `attack_no_pt` |
+| `key` | `string` | `attack_pt`, `ace`, `block_pt`, `relance_pt`, `attack_fault`, `serve_fault`, `recv_fault`, `fault`, `good_recv`, `bad_recv`, `block_touch`, `serve_in`, `attack_no_pt`, `timeout`, `malus` |
 | `label` | `string` | Label FR lisible |
-| `category` | `"point"` \| `"fault"` \| `"neutral"` | Catégorie |
+| `category` | `"point"` \| `"fault"` \| `"neutral"` \| `"malus"` | Catégorie. `malus` uniquement avec `key == "malus"` |
 
 ### `TrajectoryPayload`
 
@@ -244,7 +245,8 @@ Content-Type: application/json
 
 ## Règles dérivées
 
-- `scoreTeam` / `scoreOpp` : comptés depuis les events (`scoredFor`). Backend peut recalculer.
+- `scoreTeam` / `scoreOpp` : comptés depuis les events (`scoredFor`), moins la somme des `malusAmount` de l'équipe. Backend peut recalculer.
+- Malus (`key == "malus"`, `category == "malus"`) : handicap fixé **en début de set**, saisi depuis le header avant le premier point (au plus un par équipe et par set). `player`, `trajectory` et `scoredFor` à `null`, `malusAmount` ∈ {1, 2}. Retire `malusAmount` points à `team` : le set démarre à `-malusAmount` pour cette équipe. Pas une action joueur : exclu des stats joueur et des meilleurs marqueurs.
 - `setsWon` : mis à jour uniquement quand "Set suivant" est validé. Le set en cours n'y figure pas encore.
 - `wonBy: null` : set encore en cours **ou** scores à égalité.
 - `sequence` repart à `1` à chaque nouveau set.

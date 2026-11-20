@@ -171,7 +171,8 @@ Envoyer **l'état complet** du match (undo compris) : le snapshot est remplacé,
 - `wonBy` ∈ `mine` | `opp` | `null` ;
 - chaque event : `sequence` ≥ 1, `team` ∈ `mine` | `opp`, `player.jersey` présent, `action.key` et `action.category` présents ;
 - temps mort (`action.key == "timeout"`) : `player` peut être `null`, `category` doit être `neutral`, `trajectory` et `scoredFor` doivent être `null` ;
-- `action.category` ∈ `point` | `fault` | `neutral`, et `scoredFor` cohérent : `point` → `team`, `fault` → adversaire, `neutral` → `null` ;
+- malus (`action.key == "malus"`) : `player`, `trajectory` et `scoredFor` doivent être `null`, `category` doit être `malus`, `malusAmount` ∈ {1, 2}, placé avant tout event avec `scoredFor != null` du set, au plus un par équipe et par set ; `malusAmount` doit être `null` sur tout autre event ;
+- `action.category` ∈ `point` | `fault` | `neutral` | `malus`, et `scoredFor` cohérent : `point` → `team`, `fault` → adversaire, `neutral` / `malus` → `null` ;
 - `poste` hors liste → `400`.
 
 | Code | Cas |
@@ -362,6 +363,7 @@ Cache-Control: no-cache
 | `currentSet.timeouts` | **Compteur** : nombre de temps morts pris par chaque équipe dans le set en cours (`{ mine, opp }`) |
 | `currentSet.activeTimeout` | **Bandeau** : `"mine"` / `"opp"` si le dernier event du set est un temps mort, sinon `null`. Le bandeau disparaît dès que l'app saisit l'event suivant (point, service, etc.). Le nom adverse n'est pas connu du backend : afficher « Adversaire » pour `"opp"` |
 | Temps morts | Ignorés dans le score, `trajectory`, `lastPoints` et `topScorers` |
+| Malus | Handicap de début de set : le score de `team` démarre à `-malusAmount`, et `trajectory` commence à ce score (ex. `{mine: -2, opp: 0}`) au lieu de `{0,0}`. Ignoré dans `serving`, `lastPoints` et `topScorers` |
 | `sets[].wonBy` | Repris du snapshot |
 | `lastPoints` | 5 derniers points tous sets confondus, du plus récent au plus ancien. `team` / `player` = qui a **réalisé l'action** (pour une faute, le fautif) ; `scoredFor` = qui prend le point |
 | `topScorers` | 3 joueurs de **mon équipe** avec le plus d'actions `category == "point"` sur le match. Égalité : numéro de maillot croissant |

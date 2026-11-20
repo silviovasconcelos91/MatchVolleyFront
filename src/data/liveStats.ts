@@ -17,7 +17,8 @@ export const toPoste = (role: string): PlayerRole | null =>
 // mine = mon équipe / opp = adversaire
 export type LiveTeam = 'mine' | 'opp';
 
-export type LiveActionCategory = 'point' | 'fault' | 'neutral';
+// 'malus' : pénalité arbitrale, retire `malusAmount` points à l'équipe `team`.
+export type LiveActionCategory = 'point' | 'fault' | 'neutral' | 'malus';
 
 export type LiveActionKey =
   // Points remportés
@@ -37,7 +38,9 @@ export type LiveActionKey =
   | 'serve_in'
   | 'attack_no_pt'
   // Temps mort (équipe qui le demande, sans joueur)
-  | 'timeout';
+  | 'timeout'
+  // Malus (équipe pénalisée, sans joueur)
+  | 'malus';
 
 export type LiveActionDef = {
   key: LiveActionKey;
@@ -77,8 +80,18 @@ export const TIMEOUT_DURATION_MS = 30_000;
 
 export const isTimeout = (e: { actionKey: LiveActionKey }): boolean => e.actionKey === 'timeout';
 
+// Malus : saisi depuis le header (appui long sur le score), sans joueur ni zone.
+export const MALUS_ACTION: LiveActionDef = {
+  key: 'malus', label: 'Malus', category: 'malus', needsZone: false,
+};
+
+export const isMalus = (e: { actionKey: LiveActionKey }): boolean => e.actionKey === 'malus';
+
+// Événement d'équipe (temps mort, malus) : pas d'action joueur → exclu des stats joueur.
+export const isTeamEvent = (e: { actionKey: LiveActionKey }): boolean => isTimeout(e) || isMalus(e);
+
 export const LIVE_ACTION_BY_KEY: Record<LiveActionKey, LiveActionDef> =
-  [...LIVE_ACTIONS, TIMEOUT_ACTION].reduce((acc, def) => {
+  [...LIVE_ACTIONS, TIMEOUT_ACTION, MALUS_ACTION].reduce((acc, def) => {
     acc[def.key] = def;
     return acc;
   }, {} as Record<LiveActionKey, LiveActionDef>);
@@ -99,6 +112,7 @@ export type LiveStatEvent = {
   zoneStart: number | null;  // zone de départ 1-6 ou null (attaques)
   playerPos: number | null;  // position (1-6) du joueur au moment de l'action
   poste: PlayerRole | null;  // poste tactique du joueur pendant le set (null pour l'adversaire)
+  malusAmount?: 1 | 2;       // uniquement pour actionKey 'malus' : points retirés à `team`
   ts: number;
 };
 
@@ -109,17 +123,21 @@ export const OPP_JERSEYS: number[] = Array.from({ length: 15 }, (_, i) => i + 1)
 export const isPointFor = (def: LiveActionDef): boolean => def.category === 'point';
 export const isFaultFor = (def: LiveActionDef): boolean => def.category === 'fault';
 
-// Équipe qui marque le point suite à l'action (null si action neutre).
+// Équipe qui marque le point suite à l'action (null si action neutre ou malus).
 export const scoredFor = (team: LiveTeam, def: LiveActionDef): LiveTeam | null => {
   if (isPointFor(def)) return team;
   if (isFaultFor(def)) return team === 'mine' ? 'opp' : 'mine';
   return null;
 };
 
-// Score d'une liste d'événements (un set ou le match entier).
+// Score d'une liste d'événements (un set ou le match entier), malus déduits.
 export const scoreForEvents = (events: LiveStatEvent[]): Record<LiveTeam, number> => {
   const score: Record<LiveTeam, number> = { mine: 0, opp: 0 };
   for (const e of events) {
+    if (isMalus(e)) {
+      score[e.team] -= e.malusAmount ?? 0;
+      continue;
+    }
     const winner = scoredFor(e.team, LIVE_ACTION_BY_KEY[e.actionKey]);
     if (winner) score[winner]++;
   }

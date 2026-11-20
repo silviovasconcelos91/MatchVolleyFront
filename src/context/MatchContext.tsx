@@ -40,6 +40,7 @@ const ACTION_TYPES = {
 
   // Malus
   APPLY_MALUS:        'APPLY_MALUS',        // pénalité de points sur une équipe
+  REVERT_MALUS:       'REVERT_MALUS',       // annulation d'un malus (undo depuis l'onglet live)
 
   // Board entraîneur (5 boards locaux, conservés jusqu'à la fin du match)
   BOARD_COMMIT:       'BOARD_COMMIT',       // nouveau contenu du board actif
@@ -171,6 +172,7 @@ type MatchAction =
   | { type: typeof ACTION_TYPES.CLOSE_SET_BANNER }
   | { type: typeof ACTION_TYPES.RESET_MATCH }
   | { type: typeof ACTION_TYPES.APPLY_MALUS; payload: { target: 'me' | 'opp'; amount: 1 | 2 } }
+  | { type: typeof ACTION_TYPES.REVERT_MALUS; payload: { target: 'me' | 'opp'; amount: 1 | 2 } }
   | { type: typeof ACTION_TYPES.FORCE_END_SET }
   | { type: typeof ACTION_TYPES.BOARD_COMMIT; payload: BoardCommitPayload }
   | { type: typeof ACTION_TYPES.BOARD_UNDO }
@@ -196,6 +198,7 @@ type MatchContextValue = {
     closeSetBanner:  () => void;
     resetMatch:      () => void;
     applyMalus:      (payload: { target: 'me' | 'opp'; amount: 1 | 2 }) => void;
+    revertMalus:     (payload: { target: 'me' | 'opp'; amount: 1 | 2 }) => void;
     forceEndSet:     () => void;
     boardCommit:     (payload: BoardCommitPayload) => void;
     boardUndo:       () => void;
@@ -713,6 +716,17 @@ function matchReducer(state: MatchState, action: MatchAction): MatchState {
       };
     }
 
+    case ACTION_TYPES.REVERT_MALUS: {
+      // Miroir d'APPLY_MALUS : rend les points et retire l'entrée matchHistory du malus.
+      const { target, amount } = action.payload;
+      return {
+        ...state,
+        myScore:      target === 'me'  ? state.myScore  + amount : state.myScore,
+        oppScore:     target === 'opp' ? state.oppScore + amount : state.oppScore,
+        matchHistory: state.matchHistory.slice(0, -1),
+      };
+    }
+
     case ACTION_TYPES.FORCE_END_SET: {
       const winner: SetWinner =
         state.myScore > state.oppScore ? 'me' :
@@ -783,6 +797,7 @@ export const MatchProvider = ({ children }: { children: React.ReactNode }) => {
     closeSetBanner:  ()        => dispatch({ type: ACTION_TYPES.CLOSE_SET_BANNER }),
     resetMatch:      ()        => dispatch({ type: ACTION_TYPES.RESET_MATCH }),
     applyMalus:      (payload) => dispatch({ type: ACTION_TYPES.APPLY_MALUS, payload }),
+    revertMalus:     (payload) => dispatch({ type: ACTION_TYPES.REVERT_MALUS, payload }),
     forceEndSet:     ()        => dispatch({ type: ACTION_TYPES.FORCE_END_SET }),
     boardCommit:     (payload) => dispatch({ type: ACTION_TYPES.BOARD_COMMIT, payload }),
     boardUndo:       ()        => dispatch({ type: ACTION_TYPES.BOARD_UNDO }),

@@ -1,6 +1,6 @@
-import type { LiveStatEvent, LiveTeam } from './liveStats';
+import type { LiveActionCategory, LiveStatEvent, LiveTeam } from './liveStats';
 import type { PlayerRole } from './players';
-import { LIVE_ACTION_BY_KEY, scoredFor, isTimeout } from './liveStats';
+import { LIVE_ACTION_BY_KEY, scoredFor, isTeamEvent, isMalus, scoreForEvents } from './liveStats';
 
 // ─── Types payload backend ────────────────────────────────────────────────────
 
@@ -22,24 +22,25 @@ export type EventPlayerPayload = {
 export type EventActionPayload = {
   key:      string;
   label:    string;
-  category: 'point' | 'fault' | 'neutral';
+  category: LiveActionCategory;
 };
 
 export type LiveStatEventPayload = {
-  id:         string;
-  sequence:   number;
-  ts:         number;
-  team:       LiveTeam;              // pour un temps mort : l'équipe qui l'a demandé
-  player:     EventPlayerPayload | null;  // null uniquement pour un temps mort
-  action:     EventActionPayload;
-  trajectory: EventTrajectory | null;
-  scoredFor:  EventResultScored;
+  id:          string;
+  sequence:    number;
+  ts:          number;
+  team:        LiveTeam;              // temps mort : équipe qui l'a demandé / malus : équipe pénalisée
+  player:      EventPlayerPayload | null;  // null uniquement pour un temps mort ou un malus
+  action:      EventActionPayload;
+  trajectory:  EventTrajectory | null;
+  scoredFor:   EventResultScored;     // null pour un malus
+  malusAmount: 1 | 2 | null;          // points retirés à `team` (malus uniquement)
 };
 
 export type SetPayload = {
   setNumber: number;
-  scoreTeam: number;          // points marqués par "mine" dans ce set
-  scoreOpp:  number;          // points marqués par "opp" dans ce set
+  scoreTeam: number;          // points de "mine" dans ce set, malus déduits
+  scoreOpp:  number;          // points de "opp" dans ce set, malus déduits
   wonBy:     'mine' | 'opp' | null;  // null si set encore en cours ou égalité
   events:    LiveStatEventPayload[];
 };
@@ -64,7 +65,7 @@ function serializeEvent(e: LiveStatEvent, sequence: number): LiveStatEventPayloa
     sequence,
     ts:       e.ts,
     team:     e.team,
-    player: isTimeout(e) ? null : {
+    player: isTeamEvent(e) ? null : {
       id:       e.team === 'mine' ? e.playerId : null,
       jersey:   e.jersey,
       name:     e.playerName,
@@ -79,7 +80,8 @@ function serializeEvent(e: LiveStatEvent, sequence: number): LiveStatEventPayloa
     trajectory: e.zone !== null
       ? { from: e.zoneStart, to: e.zone }
       : null,
-    scoredFor: scoredFor(e.team, def),
+    scoredFor:   scoredFor(e.team, def),
+    malusAmount: isMalus(e) ? e.malusAmount ?? null : null,
   };
 }
 
@@ -105,13 +107,8 @@ export function buildLiveStatsPayload(
     .filter(([setNumber, events]) => events.length > 0 || setNumber === ongoingSet)
     .sort(([a], [b]) => a - b)
     .map(([setNumber, events]) => {
-      let mine = 0, opp = 0;
-      const serialized: LiveStatEventPayload[] = events.map((e, i) => {
-        const s = serializeEvent(e, i + 1);
-        if (s.scoredFor === 'mine') mine++;
-        else if (s.scoredFor === 'opp') opp++;
-        return s;
-      });
+      const serialized: LiveStatEventPayload[] = events.map((e, i) => serializeEvent(e, i + 1));
+      const { mine, opp } = scoreForEvents(events);
       const wonBy: 'mine' | 'opp' | null =
         setNumber === ongoingSet ? null
         : mine > opp ? 'mine' : opp > mine ? 'opp' : null;

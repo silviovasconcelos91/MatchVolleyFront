@@ -11,6 +11,8 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
 import MalusModal from './MalusModal';
 import { useMatch } from '../context/MatchContext';
+import { useLiveStats } from '../context/LiveStatsContext';
+import { isMalus } from '../data/liveStats';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../constants/theme';
 import EndMatchModal from './EndMatchModal';
 import ResetConfirmModal from './ResetConfirmModal';
@@ -32,14 +34,36 @@ const ScoreHeader = ({ onRosterPress }: Props) => {
   const [liveModalVisible, setLiveModalVisible] = useState(false);
   const { session: liveSession, syncStatus } = useLiveBroadcast();
   const liveDotColor = liveSession ? SYNC_STATUS_COLOR[syncStatus] : COLORS.textDark;
-  const malusEnabled = rosterValidated && !setBannerVisible;
+  // Malus fixé en début de set : uniquement avant le premier point, un seul par équipe.
+  const { state: liveState, actions: liveActions } = useLiveStats();
+  const curSetEvents = liveState.sets[liveState.currentSet] ?? [];
+  const malusEnabledFor = (target: 'me' | 'opp'): boolean => {
+    const team = target === 'me' ? 'mine' : 'opp';
+    return rosterValidated && !setBannerVisible && history.length === 0
+      && !curSetEvents.some(e => isMalus(e) && e.team === team);
+  };
+  const malusMeEnabled  = malusEnabledFor('me');
+  const malusOppEnabled = malusEnabledFor('opp');
   const forceEndEnabled = rosterValidated && !setBannerVisible;
   const malusMaxAmount: 1 | 2 = (mySets === 2 && oppSets === 2) ? 1 : 2;
 
   const handleMalusConfirm = useCallback((amount: 1 | 2) => {
     if (!malusTarget) return;
     actions.applyMalus({ target: malusTarget, amount });
-  }, [malusTarget, actions]);
+    // Trace dans les events live : le backend recalcule le score depuis les events.
+    liveActions.addEvent({
+      team:        malusTarget === 'me' ? 'mine' : 'opp',
+      playerId:    0,
+      jersey:      0,
+      playerName:  malusTarget === 'me' ? 'Mon équipe' : 'Adversaire',
+      actionKey:   'malus',
+      zone:        null,
+      zoneStart:   null,
+      playerPos:   null,
+      poste:       null,
+      malusAmount: amount,
+    });
+  }, [malusTarget, actions, liveActions]);
 
   return (
     <View style={styles.container}>
@@ -123,9 +147,9 @@ const ScoreHeader = ({ onRosterPress }: Props) => {
       {/* ── Scores ── */}
       <View style={styles.scoresRow}>
         <Pressable
-          onLongPress={() => { if (malusEnabled) setMalusTarget('me'); }}
+          onLongPress={() => { if (malusMeEnabled) setMalusTarget('me'); }}
           delayLongPress={400}
-          style={({ pressed }) => [styles.teamBlock, pressed && malusEnabled && styles.scorePressedFeedback]}
+          style={({ pressed }) => [styles.teamBlock, pressed && malusMeEnabled && styles.scorePressedFeedback]}
         >
           <Text style={styles.teamLabel}>MON ÉQUIPE</Text>
           <Text style={styles.scoreHome}>{myScore}</Text>
@@ -134,9 +158,9 @@ const ScoreHeader = ({ onRosterPress }: Props) => {
         <Text style={styles.dash}>–</Text>
 
         <Pressable
-          onLongPress={() => { if (malusEnabled) setMalusTarget('opp'); }}
+          onLongPress={() => { if (malusOppEnabled) setMalusTarget('opp'); }}
           delayLongPress={400}
-          style={({ pressed }) => [styles.teamBlock, pressed && malusEnabled && styles.scorePressedFeedback]}
+          style={({ pressed }) => [styles.teamBlock, pressed && malusOppEnabled && styles.scorePressedFeedback]}
         >
           <Text style={styles.teamLabel}>ADVERSAIRE</Text>
           <Text style={styles.scoreAway}>{oppScore}</Text>

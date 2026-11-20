@@ -1,9 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { useLiveStats } from '../context/LiveStatsContext';
-import { LIVE_ACTIONS, LIVE_ACTION_BY_KEY, isTimeout } from '../data/liveStats';
+import { LIVE_ACTIONS, LIVE_ACTION_BY_KEY, isTeamEvent } from '../data/liveStats';
 import type { LiveTeam, LiveActionKey } from '../data/liveStats';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../constants/theme';
+
+// 'all' = cumul du match, sinon numéro de set.
+type SetFilter = 'all' | number;
 
 type PlayerAgg = {
   playerId: number;
@@ -22,12 +25,18 @@ const LiveStatsSummaryScreen = () => {
   const { state } = useLiveStats();
   const [activeTeam, setActiveTeam] = useState<LiveTeam>('mine');
   const [expandedPlayer, setExpandedPlayer] = useState<number | null>(null);
+  const [setFilter, setSetFilter] = useState<SetFilter>(state.currentSet);
 
-  const teamEvents = useMemo(
-    // Temps morts exclus : pas d'action joueur.
-    () => Object.values(state.sets).flat().filter(e => e.team === activeTeam && !isTimeout(e)),
-    [state.sets, activeTeam],
+  const setNumbers = useMemo(
+    () => Object.keys(state.sets).map(Number).sort((a, b) => a - b),
+    [state.sets],
   );
+
+  const teamEvents = useMemo(() => {
+    const source = setFilter === 'all' ? Object.values(state.sets).flat() : state.sets[setFilter] ?? [];
+    // Temps morts et malus exclus : pas d'action joueur.
+    return source.filter(e => e.team === activeTeam && !isTeamEvent(e));
+  }, [state.sets, activeTeam, setFilter]);
 
   // Agrégat par joueur.
   const players = useMemo(() => {
@@ -111,8 +120,31 @@ const LiveStatsSummaryScreen = () => {
         })}
       </View>
 
+      {/* Sélecteur de set : cumul du match ou set par set */}
+      {setNumbers.length > 1 && (
+        <View style={styles.setChips}>
+          {(['all', ...setNumbers] as SetFilter[]).map(f => {
+            const isActive = f === setFilter;
+            return (
+              <TouchableOpacity
+                key={String(f)}
+                style={[styles.setChip, isActive && { borderColor: accent, backgroundColor: `${accent}33` }]}
+                onPress={() => { setSetFilter(f); setExpandedPlayer(null); }}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.setChipText, isActive && styles.segmentTextActive]}>
+                  {f === 'all' ? 'Match' : `Set ${f}`}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
       {teamEvents.length === 0 ? (
-        <Text style={styles.empty}>Aucune saisie pour cette équipe.</Text>
+        <Text style={styles.empty}>
+          {setFilter === 'all' ? 'Aucune saisie pour cette équipe.' : `Aucune saisie pour cette équipe au set ${setFilter}.`}
+        </Text>
       ) : (
         <>
           {/* Détail par joueur — tap pour voir les trajectoires d'attaque */}
@@ -246,6 +278,26 @@ const styles = StyleSheet.create({
   segmentTextActive: {
     color: COLORS.textPrimary,
     fontWeight: '700',
+  },
+
+  setChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
+    marginBottom: SPACING.sm,
+  },
+  setChip: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bgCard,
+  },
+  setChipText: {
+    fontSize: FONT_SIZE.md,
+    color: COLORS.textMuted,
+    fontWeight: '500',
   },
 
   empty: {

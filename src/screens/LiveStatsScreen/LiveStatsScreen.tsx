@@ -5,7 +5,7 @@ import CoachBoardScreen from '../CoachBoardScreen';
 import CourtGestureLayer from './CourtGestureLayer';
 import TimeoutBar, { timeoutTeamLabel } from './TimeoutBar';
 import type { Team } from '../../data/teams';
-import { LIVE_ACTIONS, LIVE_ACTION_BY_KEY, MINE_ROWS, OPP_ROWS, toPoste, isTimeout } from '../../data/liveStats';
+import { LIVE_ACTIONS, LIVE_ACTION_BY_KEY, MINE_ROWS, OPP_ROWS, toPoste, isTimeout, isMalus } from '../../data/liveStats';
 import type { LiveTeam, LiveActionKey, LiveActionCategory } from '../../data/liveStats';
 import type { ActionKey } from '../../data/players';
 import { useLiveStats } from '../../context/LiveStatsContext';
@@ -34,15 +34,18 @@ type CourtPlayer = { id: number; jersey: number; name: string; color: string; ro
 // pos : zone du joueur (null pour l'adversaire, qui n'a pas de position).
 type Target = { team: LiveTeam; player: CourtPlayer; pos: number | null };
 
-const CATEGORY_ORDER: LiveActionCategory[] = ['point', 'fault', 'neutral'];
+// Catégories saisissables sur un joueur (le malus passe par le header).
+type PlayerActionCategory = Exclude<LiveActionCategory, 'malus'>;
 
-const CATEGORY_LABEL: Record<LiveActionCategory, string> = {
+const CATEGORY_ORDER: PlayerActionCategory[] = ['point', 'fault', 'neutral'];
+
+const CATEGORY_LABEL: Record<PlayerActionCategory, string> = {
   point:   'POINTS REMPORTÉS',
   fault:   'FAUTES',
   neutral: 'SANS POINT',
 };
 
-const CATEGORY_COLOR: Record<LiveActionCategory, string> = {
+const CATEGORY_COLOR: Record<PlayerActionCategory, string> = {
   point:   COLORS.green,
   fault:   COLORS.red,
   neutral: COLORS.textMuted,
@@ -194,7 +197,14 @@ const LiveStatsScreen = ({ team }: Props) => {
     const curSetEvents = state.sets[state.currentSet] ?? [];
     const lastEv = curSetEvents[curSetEvents.length - 1];
     actions.undo();
-    if (lastEv && didScore(lastEv.team, lastEv.actionKey)) matchActions.undo();
+    if (!lastEv) return;
+    if (isMalus(lastEv)) {
+      if (lastEv.malusAmount) {
+        matchActions.revertMalus({ target: lastEv.team === 'mine' ? 'me' : 'opp', amount: lastEv.malusAmount });
+      }
+      return;
+    }
+    if (didScore(lastEv.team, lastEv.actionKey)) matchActions.undo();
   };
 
   const handleAction = (actionKey: LiveActionKey) => {
@@ -387,6 +397,8 @@ const LiveStatsScreen = ({ team }: Props) => {
         <Text style={styles.footerText} numberOfLines={1}>
           {last && isTimeout(last)
             ? `Temps mort — ${last.playerName}`
+            : last && isMalus(last)
+            ? `Malus -${last.malusAmount ?? 0} — ${last.playerName}`
             : last
             ? `${last.playerName} — ${LIVE_ACTION_BY_KEY[last.actionKey].label}${
                 last.zoneStart !== null && last.zone !== null
