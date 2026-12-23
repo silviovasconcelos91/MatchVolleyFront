@@ -56,6 +56,8 @@ import PlayerSeasonStatsScreen  from './src/screens/PlayerSeasonStatsScreen';
 import LiveStatsScreen from './src/screens/LiveStatsScreen';
 import LiveStatsSummaryScreen from './src/screens/LiveStatsSummaryScreen';
 import LiveMatchAnalysisScreen from './src/screens/LiveMatchAnalysisScreen';
+import MatchCacheSync from './src/components/MatchCacheSync';
+import type { CachedMatch } from './src/data/matchCache';
 import LivePositionSetupTab from './src/screens/LivePositionSetupTab';
 import LiveNotesTab from './src/screens/LiveNotesTab';
 import { LiveStatsProvider } from './src/context/LiveStatsContext';
@@ -120,6 +122,8 @@ const AppContent = () => {
   const [rosterOverlayVisible, setRosterOverlayVisible] = useState(false);
   const [playerMgmtVisible, setPlayerMgmtVisible] = useState(false);
   const [selectedLiveTab, setLiveTab] = useState<LiveTabId>('live');
+  // Match repris depuis le cache : état initial des providers live.
+  const [resumed, setResumed] = useState<CachedMatch | null>(null);
 
   // 4x4 : pas de rotation → pas d'onglet 5-1 (repli sur Saisie si resté sélectionné d'un match 6x6)
   const rotationEnabled = FORMAT_CONFIG[matchState.format].rotation;
@@ -137,6 +141,17 @@ const AppContent = () => {
       setRosterOverlayVisible(false);
     }
   }, [selectedTeam, rosterValidated]);
+
+  const handleResume = useCallback((cached: CachedMatch) => {
+    setResumed(cached);
+    teamActions.restoreTeam(cached.team);
+    matchActions.restoreMatch(cached.match);
+  }, [teamActions, matchActions]);
+
+  // Match clos : le suivant ne doit pas repartir des saisies du match repris.
+  useEffect(() => {
+    if (!rosterValidated) setResumed(null);
+  }, [rosterValidated]);
 
   // ── Bouton retour Android ──
   const handleBack = useCallback((): boolean => {
@@ -265,6 +280,7 @@ const AppContent = () => {
     return (
       <HomeScreen
         onNewMatch={() => setHomeVisible(false)}
+        onResume={handleResume}
         onManagePlayers={() => setPlayerMgmtVisible(true)}
         onStats={() => setStatsStep('teamSelection')}
       />
@@ -298,8 +314,9 @@ const AppContent = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.bgCard} />
-      <LiveStatsProvider>
-        <LiveBroadcastProvider>
+      <LiveStatsProvider initial={resumed?.live}>
+        <LiveBroadcastProvider initial={resumed?.broadcast}>
+          <MatchCacheSync team={selectedTeam} />
           {setSetupPending ? (
             <SetSetupScreen />
           ) : (

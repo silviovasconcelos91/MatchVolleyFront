@@ -19,6 +19,7 @@ const TEAM_ACTION_TYPES = {
   FETCH_ERROR:   'FETCH_ERROR',
   SELECT_TEAM:   'SELECT_TEAM',
   CLEAR_TEAM:    'CLEAR_TEAM',
+  RESTORE_TEAM:  'RESTORE_TEAM',
 } as const;
 
 // ── État ──
@@ -35,7 +36,8 @@ type TeamAction =
   | { type: typeof TEAM_ACTION_TYPES.FETCH_SUCCESS; payload: Team[] }
   | { type: typeof TEAM_ACTION_TYPES.FETCH_ERROR;   payload: string }
   | { type: typeof TEAM_ACTION_TYPES.SELECT_TEAM;   payload: number }
-  | { type: typeof TEAM_ACTION_TYPES.CLEAR_TEAM };
+  | { type: typeof TEAM_ACTION_TYPES.CLEAR_TEAM }
+  | { type: typeof TEAM_ACTION_TYPES.RESTORE_TEAM;  payload: Team };
 
 // ── Valeur exposée par le contexte ──
 type TeamContextValue = {
@@ -43,6 +45,7 @@ type TeamContextValue = {
   actions: {
     selectTeam: (teamId: number) => void;
     clearTeam:  () => void;
+    restoreTeam: (team: Team) => void; // match repris : l'équipe vient du cache, même hors ligne
     reload:     () => void;
   };
 };
@@ -77,6 +80,9 @@ function teamReducer(state: TeamState, action: TeamAction): TeamState {
     case TEAM_ACTION_TYPES.CLEAR_TEAM:
       return { ...state, selectedTeam: null };
 
+    case TEAM_ACTION_TYPES.RESTORE_TEAM:
+      return { ...state, selectedTeam: action.payload };
+
     default:
       return state;
   }
@@ -105,6 +111,7 @@ export const TeamProvider = ({ children }: { children: React.ReactNode }) => {
   const actions = useMemo<TeamContextValue['actions']>(() => ({
     selectTeam: (teamId) => dispatch({ type: TEAM_ACTION_TYPES.SELECT_TEAM, payload: teamId }),
     clearTeam:  ()       => dispatch({ type: TEAM_ACTION_TYPES.CLEAR_TEAM }),
+    restoreTeam: (team)  => dispatch({ type: TEAM_ACTION_TYPES.RESTORE_TEAM, payload: team }),
     reload:     ()       => setReloadKey(k => k + 1),
   }), []);
 

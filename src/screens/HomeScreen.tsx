@@ -6,15 +6,41 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import { useCachedMatch } from '../hooks/useCachedMatch';
+import type { CachedMatch } from '../data/matchCache';
+import { confirmAction } from '../components/confirmAction';
+import ResumeMatchCard from '../components/ResumeMatchCard';
 
 type Props = {
   onNewMatch:      () => void;
+  onResume:        (cached: CachedMatch) => void;
   onManagePlayers: () => void;
   onStats:         () => void;
 };
 
-function HomeScreen({ onNewMatch, onManagePlayers, onStats }: Props) {
+function HomeScreen({ onNewMatch, onResume, onManagePlayers, onStats }: Props) {
   const { logout } = useAuth();
+  const { cached, loading, discard } = useCachedMatch();
+
+  const handleDiscard = () => confirmAction({
+    title:        'Abandonner le match ?',
+    message:      'Toutes les saisies de ce match seront perdues.',
+    confirmLabel: 'Abandonner',
+    onConfirm:    discard,
+  });
+
+  const handleNewMatch = () => {
+    if (!cached) {
+      onNewMatch();
+      return;
+    }
+    confirmAction({
+      title:        'Un match est en cours',
+      message:      'Commencer un nouveau match effacera toutes ses saisies.',
+      confirmLabel: 'Nouveau match',
+      onConfirm:    () => { discard(); onNewMatch(); },
+    });
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -29,9 +55,14 @@ function HomeScreen({ onNewMatch, onManagePlayers, onStats }: Props) {
       {/* ── Actions ── */}
       <View style={styles.content}>
 
+        {cached && (
+          <ResumeMatchCard cached={cached} onResume={() => onResume(cached)} onDiscard={handleDiscard} />
+        )}
+
         <TouchableOpacity
           style={styles.cardActive}
-          onPress={onNewMatch}
+          onPress={handleNewMatch}
+          disabled={loading}
           activeOpacity={0.7}
         >
           <Text style={styles.cardIcon}>🏐</Text>

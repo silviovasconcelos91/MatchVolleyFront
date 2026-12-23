@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useMemo, useReducer } from 'react';
 import type { LiveStatEvent } from '../data/liveStats';
 
-type LiveStatsState = {
+export type LiveStatsState = {
   sets:       Record<number, LiveStatEvent[]>;
   currentSet: number;
 };
@@ -78,8 +78,13 @@ function liveStatsReducer(state: LiveStatsState, action: LiveStatsAction): LiveS
 
 const LiveStatsContext = createContext<LiveStatsContextValue | null>(null);
 
-export const LiveStatsProvider = ({ children }: { children: React.ReactNode }) => {
-  const [state, dispatch] = useReducer(liveStatsReducer, initialState);
+type ProviderProps = {
+  children: React.ReactNode;
+  initial?: LiveStatsState; // match repris : lu au montage uniquement
+};
+
+export const LiveStatsProvider = ({ children, initial }: ProviderProps) => {
+  const [state, dispatch] = useReducer(liveStatsReducer, initial ?? initialState);
 
   // dispatch is stable → actions never change identity.
   const actions = useMemo<LiveStatsContextValue['actions']>(() => ({

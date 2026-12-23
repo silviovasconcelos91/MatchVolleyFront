@@ -18,9 +18,10 @@ import { useLiveBroadcastSync } from '../hooks/useLiveBroadcastSync';
 
 export type BroadcastStatus = 'idle' | 'starting' | 'live' | 'stopping';
 
-type Broadcast = { session: LiveSession; matchId: string };
+export type Broadcast = { session: LiveSession; matchId: string };
 
 type LiveBroadcastContextValue = {
+  broadcast:  Broadcast | null;
   session:    LiveSession | null;
   status:     BroadcastStatus;
   error:      string | null;
@@ -37,13 +38,18 @@ type LiveBroadcastContextValue = {
 
 const LiveBroadcastContext = createContext<LiveBroadcastContextValue | null>(null);
 
-export const LiveBroadcastProvider = ({ children }: { children: React.ReactNode }) => {
+type ProviderProps = {
+  children: React.ReactNode;
+  initial?: Broadcast | null; // match repris : lu au montage uniquement
+};
+
+export const LiveBroadcastProvider = ({ children, initial = null }: ProviderProps) => {
   const { state: liveState } = useLiveStats();
   const { state: matchState } = useMatch();
   const { selectedTeam } = useTeam().state;
 
-  const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
-  const [status, setStatus] = useState<BroadcastStatus>('idle');
+  const [broadcast, setBroadcast] = useState<Broadcast | null>(initial);
+  const [status, setStatus] = useState<BroadcastStatus>(initial ? 'live' : 'idle');
   const [error, setError] = useState<string | null>(null);
 
   const sessionId = broadcast?.session.sessionId ?? null;
@@ -145,6 +151,7 @@ export const LiveBroadcastProvider = ({ children }: { children: React.ReactNode 
   );
 
   const value = useMemo<LiveBroadcastContextValue>(() => ({
+    broadcast,
     session: broadcast?.session ?? null,
     status,
     error,

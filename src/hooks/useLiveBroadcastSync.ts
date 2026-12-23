@@ -64,8 +64,17 @@ export function useLiveBroadcastSync({ sessionId, meta, sets, ongoingSet, onSess
         const sid = sessionRef.current;
         pendingRef.current = null;
         try {
-          await pushLiveSnapshot(sid, job.revision, job.payload);
+          const result = await pushLiveSnapshot(sid, job.revision, job.payload);
           failuresRef.current = 0;
+          // Match repris après fermeture : nos revisions repartent de 1, le backend les ignore.
+          // On repart de la sienne et on renvoie le snapshot le plus récent.
+          if (!result.applied && result.revision >= job.revision && sessionRef.current === sid) {
+            revisionRef.current = result.revision + 1;
+            pendingRef.current = {
+              revision: revisionRef.current,
+              payload:  (pendingRef.current ?? job).payload,
+            };
+          }
         } catch (e) {
           if (sessionRef.current !== sid) return; // session changée entre-temps
           const status = e instanceof LiveApiError ? e.status : null;

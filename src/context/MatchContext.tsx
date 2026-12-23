@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo, useReducer } from 'react';
 import type { ActionKey } from '../data/players';
 import type { MatchFormat } from '../data/matchFormat';
+import { clearCachedMatch } from '../data/matchCache';
 import { ACTION_TYPES, initialState, matchReducer } from './matchReducer';
 import type {
   AssignSetRolesPayload, BoardCommitPayload, MatchState, ValidateRosterPayload,
@@ -27,6 +28,7 @@ type MatchContextValue = {
     confirmSub:      (payload: { outId: number; inId: number }) => void;
     closeSetBanner:  () => void;
     resetMatch:      () => void;
+    restoreMatch:    (state: MatchState) => void;
     applyMalus:      (payload: { target: 'me' | 'opp'; amount: 1 | 2 }) => void;
     revertMalus:     (payload: { target: 'me' | 'opp'; amount: 1 | 2 }) => void;
     forceEndSet:     () => void;
@@ -59,7 +61,12 @@ export const MatchProvider = ({ children }: { children: React.ReactNode }) => {
     liberoSwap:      (payload) => dispatch({ type: ACTION_TYPES.LIBERO_SWAP, payload }),
     confirmSub:      (payload) => dispatch({ type: ACTION_TYPES.CONFIRM_SUB,      payload }),
     closeSetBanner:  ()        => dispatch({ type: ACTION_TYPES.CLOSE_SET_BANNER }),
-    resetMatch:      ()        => dispatch({ type: ACTION_TYPES.RESET_MATCH }),
+    // Seule façon de clore un match (envoi, réinitialisation) : son cache local part avec.
+    resetMatch:      ()        => {
+      clearCachedMatch().catch(() => undefined);
+      dispatch({ type: ACTION_TYPES.RESET_MATCH });
+    },
+    restoreMatch:    (payload) => dispatch({ type: ACTION_TYPES.RESTORE_MATCH, payload }),
     applyMalus:      (payload) => dispatch({ type: ACTION_TYPES.APPLY_MALUS, payload }),
     revertMalus:     (payload) => dispatch({ type: ACTION_TYPES.REVERT_MALUS, payload }),
     forceEndSet:     ()        => dispatch({ type: ACTION_TYPES.FORCE_END_SET }),

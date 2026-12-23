@@ -39,6 +39,8 @@ export const ACTION_TYPES = {
   // Réinitialisation complète (changement d'équipe)
   RESET_MATCH:        'RESET_MATCH',        // remettre tout l'état à zéro
 
+  RESTORE_MATCH:      'RESTORE_MATCH',      // reprendre un match sauvegardé sur l'appareil
+
   // Malus
   APPLY_MALUS:        'APPLY_MALUS',        // pénalité de points sur une équipe
   REVERT_MALUS:       'REVERT_MALUS',       // annulation d'un malus (undo depuis l'onglet live)
@@ -182,6 +184,7 @@ type MatchAction =
   | { type: typeof ACTION_TYPES.CONFIRM_SUB; payload: { outId: number; inId: number } }
   | { type: typeof ACTION_TYPES.CLOSE_SET_BANNER }
   | { type: typeof ACTION_TYPES.RESET_MATCH }
+  | { type: typeof ACTION_TYPES.RESTORE_MATCH; payload: MatchState }
   | { type: typeof ACTION_TYPES.APPLY_MALUS; payload: { target: 'me' | 'opp'; amount: 1 | 2 } }
   | { type: typeof ACTION_TYPES.REVERT_MALUS; payload: { target: 'me' | 'opp'; amount: 1 | 2 } }
   | { type: typeof ACTION_TYPES.FORCE_END_SET }
@@ -604,6 +607,10 @@ export function matchReducer(state: MatchState, action: MatchAction): MatchState
 
     case ACTION_TYPES.RESET_MATCH:
       return initialState;
+
+    case ACTION_TYPES.RESTORE_MATCH:
+      // initialState complète les champs absents d'un cache écrit par une version antérieure.
+      return { ...initialState, ...action.payload };
 
     case ACTION_TYPES.APPLY_MALUS: {
       // Not pushed to `history` — malus is a referee decision, not undoable.
