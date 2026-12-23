@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import TeamTotalCard from '../components/TeamTotalCard';
 import { useLiveStats } from '../context/LiveStatsContext';
 import { LIVE_ACTIONS, LIVE_ACTION_BY_KEY, isTeamEvent } from '../data/liveStats';
 import type { LiveTeam, LiveActionKey } from '../data/liveStats';
@@ -148,6 +149,9 @@ const LiveStatsSummaryScreen = () => {
         </Text>
       ) : (
         <>
+          {/* L'adversaire est saisi comme un joueur unique : sa ligne est déjà un total. */}
+          {activeTeam === 'mine' && <TeamTotalCard events={teamEvents} />}
+
           {/* Détail par joueur — tap pour voir les trajectoires d'attaque */}
           <Text style={styles.sectionLabel}>PAR JOUEUR</Text>
           {players.map(p => {
