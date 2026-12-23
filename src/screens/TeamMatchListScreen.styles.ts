@@ -141,6 +141,29 @@ export const styles = StyleSheet.create({
   },
   locationTextHome: { color: COLORS.blue },
   locationTextAway: { color: COLORS.textMuted },
+  recordedBy: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
+  deleteBtn: {
+    padding: SPACING.sm,
+  },
+  deleteBtnText: {
+    fontSize: FONT_SIZE.md,
+    fontWeight: '600',
+    color: COLORS.redLight,
+  },
+  deleteBtnTextDisabled: {
+    color: COLORS.textDark,
+  },
+  deleteError: {
+    fontSize: FONT_SIZE.md,
+    color: COLORS.redLight,
+    textAlign: 'center',
+    paddingTop: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+  },
   matchScore: {
     fontSize: FONT_SIZE.lg,
     fontWeight: '600',

@@ -4,15 +4,9 @@ import {
   assignPlayers, createPlayer, createTeam, getAllPlayers, deletePlayer as sdkDeletePlayer,
   removePlayers, updatePlayer,
 } from './openapi/sdk.gen';
-import { client } from './openapi/client.gen';
+import { assertOk } from './apiError';
 import type { CreatePlayerRequest, CreateTeamRequest, PlayerDto } from './openapi/types.gen';
 import type { Player } from './players';
-
-type SdkResult = { error?: unknown; response?: Response };
-
-const assertOk = ({ error, response }: SdkResult, message: string): void => {
-  if (error !== undefined || !response?.ok) throw new Error(message);
-};
 
 const toPlayer = (dto: PlayerDto): Player => ({
   id:     dto.id ?? 0,
@@ -46,12 +40,6 @@ export const deletePlayer = async (playerId: number): Promise<void> => {
 
 export const saveTeam = async (body: Required<CreateTeamRequest>): Promise<void> => {
   assertOk(await createTeam({ body }), 'Failed to create team');
-};
-
-// Not described in openapi-spec.json yet → raw client call.
-export const deleteTeam = async (teamId: number): Promise<void> => {
-  const result = await client.delete({ url: '/api/v1/teams/{id}', path: { id: teamId } });
-  assertOk(result, 'Failed to delete team');
 };
 
 export const updateTeamRoster = async (

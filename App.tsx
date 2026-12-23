@@ -32,6 +32,8 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { MatchProvider, useMatch } from './src/context/MatchContext';
 import { FORMAT_CONFIG } from './src/data/matchFormat';
 import { TeamProvider, useTeam } from './src/context/TeamContext';
+import { canManageSharing } from './src/data/teams';
+import type { Team } from './src/data/teams';
 
 // Composants permanents (toujours visibles pendant le match)
 import ScoreHeader from './src/components/ScoreHeader';
@@ -56,6 +58,7 @@ import PlayerSeasonStatsScreen  from './src/screens/PlayerSeasonStatsScreen';
 import LiveStatsScreen from './src/screens/LiveStatsScreen';
 import LiveStatsSummaryScreen from './src/screens/LiveStatsSummaryScreen';
 import LiveMatchAnalysisScreen from './src/screens/LiveMatchAnalysisScreen';
+import AccessLostBanner from './src/components/AccessLostBanner';
 import MatchCacheSync from './src/components/MatchCacheSync';
 import type { CachedMatch } from './src/data/matchCache';
 import LivePositionSetupTab from './src/screens/LivePositionSetupTab';
@@ -132,7 +135,7 @@ const AppContent = () => {
 
   type StatsStep = 'teamSelection' | 'hub' | 'matchList' | 'matchDetail' | 'playerList' | 'playerDetail';
   const [statsStep, setStatsStep] = useState<StatsStep | null>(null);
-  const [statsTeam, setStatsTeam] = useState<{ id: number; name: string } | null>(null);
+  const [statsTeam, setStatsTeam] = useState<Team | null>(null);
   const [statsMatch, setStatsMatch] = useState<{ id: string; date: string } | null>(null);
   const [statsPlayer, setStatsPlayer] = useState<{ id: number; name: string; numero: number } | null>(null);
 
@@ -216,7 +219,7 @@ const AppContent = () => {
       return (
         <StatsTeamSelectionScreen
           onBack={() => setStatsStep(null)}
-          onSelectTeam={(id, name) => { setStatsTeam({ id, name }); setStatsStep('hub'); }}
+          onSelectTeam={team => { setStatsTeam(team); setStatsStep('hub'); }}
         />
       );
     }
@@ -235,6 +238,7 @@ const AppContent = () => {
         <TeamMatchListScreen
           teamId={statsTeam.id}
           teamName={statsTeam.name}
+          canDelete={canManageSharing(statsTeam)}
           onBack={() => setStatsStep('hub')}
           onSelectMatch={(id, date) => { setStatsMatch({ id, date }); setStatsStep('matchDetail'); }}
         />
@@ -279,9 +283,10 @@ const AppContent = () => {
   if (homeVisible && !matchName) {
     return (
       <HomeScreen
-        onNewMatch={() => setHomeVisible(false)}
+        // Équipes actualisées : l'une d'elles a pu être partagée ou retirée entre-temps.
+        onNewMatch={() => { teamActions.reload(); setHomeVisible(false); }}
         onResume={handleResume}
-        onManagePlayers={() => setPlayerMgmtVisible(true)}
+        onManagePlayers={() => { teamActions.reload(); setPlayerMgmtVisible(true); }}
         onStats={() => setStatsStep('teamSelection')}
       />
     );
@@ -317,6 +322,7 @@ const AppContent = () => {
       <LiveStatsProvider initial={resumed?.live}>
         <LiveBroadcastProvider initial={resumed?.broadcast}>
           <MatchCacheSync team={selectedTeam} />
+          <AccessLostBanner />
           {setSetupPending ? (
             <SetSetupScreen />
           ) : (

@@ -6,22 +6,23 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchTeams } from '../data/teams';
 import type { Team } from '../data/teams';
+import SharedTeamBadge from '../components/SharedTeamBadge';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../constants/theme';
 
 type Props = {
   onBack: () => void;
-  onSelectTeam: (teamId: number, teamName: string) => void;
+  onSelectTeam: (team: Team) => void;
 };
 
 type TeamRowProps = {
   team: Team;
-  onPress: (teamId: number, teamName: string) => void;
+  onPress: (team: Team) => void;
 };
 
 const TeamRow = memo(({ team, onPress }: TeamRowProps) => (
   <TouchableOpacity
     style={styles.teamRow}
-    onPress={() => onPress(team.id, team.name)}
+    onPress={() => onPress(team)}
     activeOpacity={0.7}
   >
     <View style={[styles.teamLogo, { backgroundColor: `${team.logoColor}22`, borderColor: `${team.logoColor}55` }]}>
@@ -32,6 +33,7 @@ const TeamRow = memo(({ team, onPress }: TeamRowProps) => (
     <View style={styles.teamInfo}>
       <Text style={styles.teamName}>{team.name}</Text>
       <Text style={styles.teamCity}>{team.city}</Text>
+      <SharedTeamBadge team={team} />
     </View>
     <Text style={styles.chevron}>›</Text>
   </TouchableOpacity>

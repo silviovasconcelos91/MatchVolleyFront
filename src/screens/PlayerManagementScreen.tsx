@@ -11,12 +11,17 @@ import { PLAYER_ROLES } from '../data/players';
 import { COLORS, SPACING, getPlayerColor } from '../constants/theme';
 import { styles } from './PlayerManagementScreen.styles';
 import {
-  deletePlayer, deleteTeam, fetchAllPlayers, savePlayer, saveTeam, updateTeamRoster,
+  deletePlayer, fetchAllPlayers, savePlayer, saveTeam, updateTeamRoster,
 } from '../data/playerApi';
+import { canManageSharing, isSharedTeam } from '../data/teams';
 import PlayerAvatar from '../components/PlayerAvatar';
+import SharedTeamBadge from '../components/SharedTeamBadge';
+import SharedTeamPanel from '../components/SharedTeamPanel';
+import TeamMembersPanel from '../components/TeamMembersPanel';
 
 // ── Types ──
 type Tab = 'players' | 'teams';
+type TeamTab = 'roster' | 'members';
 type TeamRef = { id: number; name: string; color: string };
 type PlayerWithTeam = Player & { teamId: number; teamName: string; teamColor: string; allTeams: TeamRef[] };
 type PlayerForm = { name: string; numero: string; teamIds: number[]; roles: PlayerRole[] };
@@ -37,6 +42,8 @@ type Props = { onClose: () => void };
 const PlayerManagementScreen = ({ onClose }: Props) => {
   const { state: teamState, actions: teamActions } = useTeam();
   const { teams } = teamState;
+  // Seules les équipes du compte sont modifiables ; les équipes partagées sont en lecture seule.
+  const ownTeams = useMemo(() => teams.filter(t => !isSharedTeam(t)), [teams]);
 
   const [tab, setTab] = useState<Tab>('players');
 
@@ -56,6 +63,8 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
   const [originalPlayerIds, setOriginalPlayerIds]       = useState<Set<number>>(new Set());
   const [currentPlayerIds, setCurrentPlayerIds]         = useState<Set<number>>(new Set());
 
+  const [teamTab, setTeamTab]                           = useState<TeamTab>('roster');
+
   // ── Loading / erreur ──
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState<string | null>(null);
@@ -72,7 +81,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
   // ── Joueurs aplatis avec infos équipes ──
   const allPlayers: PlayerWithTeam[] = useMemo(() => {
     const playerTeams = new Map<number, TeamRef[]>();
-    for (const t of teams) {
+    for (const t of ownTeams) {
       for (const p of t.players) {
         const refs = playerTeams.get(p.id) ?? [];
         refs.push({ id: t.id, name: t.name, color: t.logoColor });
@@ -82,7 +91,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
     // Base = allPlayersList si disponible, sinon fallback teams
     const base: Player[] = allPlayersList.length > 0
       ? allPlayersList
-      : teams.flatMap(t => t.players);
+      : ownTeams.flatMap(t => t.players);
 
     const seen = new Set<number>();
     return base
@@ -98,7 +107,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
           allTeams:  refs,
         };
       });
-  }, [teams, allPlayersList]);
+  }, [ownTeams, allPlayersList]);
 
   // ── Diff pour valider le roster ──
   const toAdd    = [...currentPlayerIds].filter(id => !originalPlayerIds.has(id));
@@ -110,10 +119,10 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
   // ══════════════════════════════════════════
 
   const openCreatePlayer = () => {
-    if (teams.length === 0) return;
+    if (ownTeams.length === 0) return;
     setEditingPlayerId(null);
     // Une seule équipe disponible → pré-sélectionnée par défaut
-    const defaultTeamIds = teams.length === 1 ? [teams[0].id] : [];
+    const defaultTeamIds = ownTeams.length === 1 ? [ownTeams[0].id] : [];
     setPlayerForm({ ...emptyPlayerForm(), teamIds: defaultTeamIds });
     setError(null);
     setPlayerFormOpen(true);
@@ -121,7 +130,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
 
   const openEditPlayer = (p: PlayerWithTeam) => {
     setEditingPlayerId(p.id);
-    const playerTeamIds = teams.filter(t => t.players.some(tp => tp.id === p.id)).map(t => t.id);
+    const playerTeamIds = ownTeams.filter(t => t.players.some(tp => tp.id === p.id)).map(t => t.id);
     setPlayerForm({ name: p.name, numero: String(p.numero), teamIds: playerTeamIds, roles: p.roles ?? [] });
     setError(null);
     setPlayerFormOpen(true);
@@ -186,6 +195,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
     setOriginalPlayerIds(ids);
     setCurrentPlayerIds(new Set(ids));
     setSelectedTeamId(teamId);
+    setTeamTab('roster');
     setError(null);
   };
 
@@ -231,25 +241,13 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
     finally  { setLoading(false); }
   };
 
-  const handleDeleteTeam = (teamId: number, teamName: string) => {
-    confirmAction({
-      title: 'Supprimer l\'équipe',
-      message: `Supprimer ${teamName} ?`,
-      confirmLabel: 'Supprimer',
-      onConfirm: async () => {
-        setLoading(true);
-        try {
-          await deleteTeam(teamId);
-          teamActions.reload();
-        } catch { setError('Impossible de supprimer.'); }
-        finally  { setLoading(false); }
-      },
-    });
-  };
-
   const canSavePlayer = playerForm.name.trim().length > 0 && playerForm.numero.trim().length > 0 && playerForm.teamIds.length > 0;
   const canSaveTeam   = teamForm.name.trim().length > 0 && teamForm.city.trim().length > 0;
   const selectedTeam  = teams.find(t => t.id === selectedTeamId);
+  const sharedTeam    = selectedTeam && isSharedTeam(selectedTeam) ? selectedTeam : null;
+  const sharingTeam   = selectedTeam && canManageSharing(selectedTeam) ? selectedTeam : null;
+  const membersOpen   = sharingTeam !== null && teamTab === 'members';
+  const rosterOpen    = selectedTeamId !== null && sharedTeam === null && !membersOpen;
 
   // ══════════════════════════════════════════
   //  RENDER
@@ -267,9 +265,9 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
         </TouchableOpacity>
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>
-            {selectedTeamId !== null ? 'Joueurs de l\'équipe' : 'Gestion équipes & joueurs'}
+            {selectedTeamId === null ? 'Gestion équipes & joueurs' : membersOpen ? 'Membres de l\'équipe' : 'Joueurs de l\'équipe'}
           </Text>
-          {selectedTeamId !== null && (
+          {rosterOpen && (
             <TouchableOpacity
               style={[styles.validateBtn, (!hasChanges || loading) && styles.validateBtnDisabled]}
               onPress={handleValidateRoster}
@@ -301,6 +299,23 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
         </View>
       )}
 
+      {/* Équipe du compte, API avec partage : effectif ou membres */}
+      {sharingTeam !== null && (
+        <View style={styles.tabBar}>
+          {(['roster', 'members'] as TeamTab[]).map(t => (
+            <TouchableOpacity
+              key={t}
+              style={[styles.tabItem, teamTab === t && styles.tabItemActive]}
+              onPress={() => { setTeamTab(t); setError(null); }}
+            >
+              <Text style={[styles.tabLabel, teamTab === t && styles.tabLabelActive]}>
+                {t === 'roster' ? 'Effectif' : 'Membres'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
       {error && (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{error}</Text>
@@ -310,7 +325,16 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
         {/* ═══════════════ ROSTER ÉQUIPE ═══════════════ */}
-        {selectedTeamId !== null && (
+        {sharedTeam !== null && (
+          <SharedTeamPanel
+            team={sharedTeam}
+            onLeft={() => { closeTeamRoster(); teamActions.reload(); }}
+          />
+        )}
+
+        {membersOpen && <TeamMembersPanel teamId={sharingTeam.id} teamName={sharingTeam.name} />}
+
+        {rosterOpen && (
           <>
             {(toAdd.length > 0 || toRemove.length > 0) && (
               <View style={styles.diffBanner}>
@@ -359,11 +383,11 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
         {/* ═══════════════ JOUEURS ═══════════════ */}
         {selectedTeamId === null && tab === 'players' && (
           <>
-            {!playerFormOpen && teams.length === 0 && teamState.loading && (
+            {!playerFormOpen && ownTeams.length === 0 && teamState.loading && (
               <ActivityIndicator color={COLORS.blue} style={styles.teamsLoader} />
             )}
 
-            {!playerFormOpen && teams.length === 0 && !teamState.loading && (
+            {!playerFormOpen && ownTeams.length === 0 && !teamState.loading && (
               <View style={styles.noTeamCard}>
                 <Text style={styles.noTeamText}>
                   Créez d'abord une équipe pour pouvoir ajouter des joueurs.
@@ -374,7 +398,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
               </View>
             )}
 
-            {!playerFormOpen && teams.length > 0 && (
+            {!playerFormOpen && ownTeams.length > 0 && (
               <TouchableOpacity style={styles.addBtn} onPress={openCreatePlayer}>
                 <Text style={styles.addBtnText}>+ Nouveau joueur</Text>
               </TouchableOpacity>
@@ -388,7 +412,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
 
                 <Text style={styles.fieldLabel}>Équipes *</Text>
                 <View style={styles.teamChips}>
-                  {teams.map(t => {
+                  {ownTeams.map(t => {
                     const active = playerForm.teamIds.includes(t.id);
                     return (
                       <TouchableOpacity
@@ -547,11 +571,9 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
                   <View style={styles.teamInfo}>
                     <Text style={styles.teamName}>{t.name}</Text>
                     <Text style={styles.teamCity}>{t.city} · {t.players.length} joueurs</Text>
+                    <SharedTeamBadge team={t} />
                   </View>
                   <Text style={styles.teamChevron}>›</Text>
-                  <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDeleteTeam(t.id, t.name)}>
-                    <Text style={styles.deleteBtnText}>✕</Text>
-                  </TouchableOpacity>
                 </TouchableOpacity>
               ))
             }

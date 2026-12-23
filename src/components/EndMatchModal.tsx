@@ -4,6 +4,7 @@ import { useMatch } from '../context/MatchContext';
 import { useTeam } from '../context/TeamContext';
 import { useLiveStats } from '../context/LiveStatsContext';
 import { useLiveBroadcast } from '../context/LiveBroadcastContext';
+import { errorStatus } from '../data/apiError';
 import { submitMatch } from '../data/matchApi';
 import { flattenSets } from '../data/liveStats';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../constants/theme';
@@ -12,6 +13,18 @@ import ModalBase, { modalSharedStyles } from './ModalBase';
 type Props = {
   visible: boolean;
   onClose: () => void;
+};
+
+// Refus du backend : le match reste dans le cache de l'appareil et peut être renvoyé.
+const submitErrorMessage = (error: unknown): string => {
+  switch (errorStatus(error)) {
+    case 403: // consultation seule
+      return 'Vous n\'avez plus le droit de saisir pour cette équipe. Vos saisies restent sur cet appareil : demandez au propriétaire de vous redonner ce droit, puis réessayez.';
+    case 404: // plus partagée
+      return 'Vous n\'avez plus accès à cette équipe. Vos saisies restent sur cet appareil : demandez au propriétaire de vous rajouter, puis réessayez.';
+    default:
+      return 'Échec de l\'envoi. Vérifier la connexion et réessayer.';
+  }
 };
 
 const EndMatchModal = ({ visible, onClose }: Props) => {
@@ -44,15 +57,21 @@ const EndMatchModal = ({ visible, onClose }: Props) => {
     // qui lie la session au match et la passe en ENDED côté backend.
     broadcast.actions.flush()
       .catch(() => {})
-      .then(() => submitMatch(matchState, selectedTeam, liveSets, liveSessionId))
+      .then(() => submitMatch({
+        matchState,
+        team: selectedTeam,
+        liveSets,
+        liveSessionId,
+        onNewMatchId: matchActions.setMatchId,
+      }))
       .then(() => {
         broadcast.actions.detach();
         matchActions.resetMatch();
         teamActions.clearTeam();
       })
-      .catch(() => {
+      .catch((e: unknown) => {
         setSending(false);
-        setError('Échec de l\'envoi. Vérifier la connexion et réessayer.');
+        setError(submitErrorMessage(e));
       });
   }, [liveSets, selectedTeam, matchState, matchActions, teamActions, broadcast]);
 

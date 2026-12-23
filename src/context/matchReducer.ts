@@ -40,6 +40,7 @@ export const ACTION_TYPES = {
   RESET_MATCH:        'RESET_MATCH',        // remettre tout l'état à zéro
 
   RESTORE_MATCH:      'RESTORE_MATCH',      // reprendre un match sauvegardé sur l'appareil
+  SET_MATCH_ID:       'SET_MATCH_ID',       // changer l'identifiant d'envoi (déjà pris côté backend)
 
   // Malus
   APPLY_MALUS:        'APPLY_MALUS',        // pénalité de points sur une équipe
@@ -112,6 +113,7 @@ type SetResult = {
 };
 
 export type MatchState = {
+  matchId: string;            // identifiant d'envoi, gardé d'un essai à l'autre pour ne pas créer de doublon
   matchName: string | null;   // nom du match (ex: "VSL vs Grenoble")
   isHome: boolean | null;     // true = domicile, false = extérieur
   format: MatchFormat;        // 6x6 ou 4x4 (4x4 = placement fixe, sans rotation ni libéro)
@@ -169,7 +171,7 @@ export type BoardCommitPayload = {
 };
 
 type MatchAction =
-  | { type: typeof ACTION_TYPES.SETUP_MATCH;       payload: { matchName: string; isHome: boolean; format: MatchFormat } }
+  | { type: typeof ACTION_TYPES.SETUP_MATCH;       payload: { matchId: string; matchName: string; isHome: boolean; format: MatchFormat } }
   | { type: typeof ACTION_TYPES.CLEAR_MATCH_SETUP }
   | { type: typeof ACTION_TYPES.VALIDATE_ROSTER; payload: ValidateRosterPayload }
   | { type: typeof ACTION_TYPES.ASSIGN_SET_ROLES; payload: AssignSetRolesPayload }
@@ -185,6 +187,7 @@ type MatchAction =
   | { type: typeof ACTION_TYPES.CLOSE_SET_BANNER }
   | { type: typeof ACTION_TYPES.RESET_MATCH }
   | { type: typeof ACTION_TYPES.RESTORE_MATCH; payload: MatchState }
+  | { type: typeof ACTION_TYPES.SET_MATCH_ID; payload: string }
   | { type: typeof ACTION_TYPES.APPLY_MALUS; payload: { target: 'me' | 'opp'; amount: 1 | 2 } }
   | { type: typeof ACTION_TYPES.REVERT_MALUS; payload: { target: 'me' | 'opp'; amount: 1 | 2 } }
   | { type: typeof ACTION_TYPES.FORCE_END_SET }
@@ -195,6 +198,7 @@ type MatchAction =
   | { type: typeof ACTION_TYPES.SET_NOTES; payload: { notes: string } };
 
 export const initialState: MatchState = {
+  matchId:             '',
   matchName:           null,
   isHome:              null,
   format:              '6x6',
@@ -338,6 +342,7 @@ export function matchReducer(state: MatchState, action: MatchAction): MatchState
     case ACTION_TYPES.SETUP_MATCH:
       return {
         ...state,
+        matchId:   action.payload.matchId,
         matchName: action.payload.matchName,
         isHome:    action.payload.isHome,
         format:    action.payload.format,
@@ -611,6 +616,9 @@ export function matchReducer(state: MatchState, action: MatchAction): MatchState
     case ACTION_TYPES.RESTORE_MATCH:
       // initialState complète les champs absents d'un cache écrit par une version antérieure.
       return { ...initialState, ...action.payload };
+
+    case ACTION_TYPES.SET_MATCH_ID:
+      return { ...state, matchId: action.payload };
 
     case ACTION_TYPES.APPLY_MALUS: {
       // Not pushed to `history` — malus is a referee decision, not undoable.

@@ -11,12 +11,19 @@ import { useLiveStats } from './LiveStatsContext';
 import { useMatch } from './MatchContext';
 import { useTeam } from './TeamContext';
 import type { LiveSession } from '../data/liveSessionApi';
+import { errorStatus } from '../data/apiError';
 import { createLiveSession, endLiveSession, setLiveShowPlayerNames } from '../data/liveSessionApi';
 import type { LiveStatsMatchMeta } from '../data/liveStatsPayload';
 import type { SessionClosedReason, SyncStatus } from '../hooks/useLiveBroadcastSync';
-import { useLiveBroadcastSync } from '../hooks/useLiveBroadcastSync';
+import { sessionClosedReason, useLiveBroadcastSync } from '../hooks/useLiveBroadcastSync';
 
 export type BroadcastStatus = 'idle' | 'starting' | 'live' | 'stopping';
+
+const CLOSED_MESSAGES: Record<SessionClosedReason, string> = {
+  ended:     'La diffusion a été arrêtée.',
+  notFound:  'La diffusion a expiré.',
+  forbidden: 'La diffusion a été arrêtée : vous n\'avez plus le droit de saisir pour cette équipe.',
+};
 
 export type Broadcast = { session: LiveSession; matchId: string };
 
@@ -26,6 +33,7 @@ type LiveBroadcastContextValue = {
   status:     BroadcastStatus;
   error:      string | null;
   syncStatus: SyncStatus;
+  accessLost: boolean; // équipe partagée dont l'accès ou le droit de saisie a été retiré pendant le match
   actions: {
     start:              (showPlayerNames: boolean) => Promise<void>;
     stop:               () => Promise<void>;
@@ -51,6 +59,7 @@ export const LiveBroadcastProvider = ({ children, initial = null }: ProviderProp
   const [broadcast, setBroadcast] = useState<Broadcast | null>(initial);
   const [status, setStatus] = useState<BroadcastStatus>(initial ? 'live' : 'idle');
   const [error, setError] = useState<string | null>(null);
+  const [accessLost, setAccessLost] = useState(false);
 
   const sessionId = broadcast?.session.sessionId ?? null;
   const matchId = broadcast?.matchId ?? null;
@@ -73,7 +82,8 @@ export const LiveBroadcastProvider = ({ children, initial = null }: ProviderProp
   const handleSessionClosed = useCallback((reason: SessionClosedReason) => {
     setBroadcast(null);
     setStatus('idle');
-    setError(reason === 'ended' ? 'La diffusion a été arrêtée.' : 'La diffusion a expiré.');
+    setError(CLOSED_MESSAGES[reason]);
+    if (reason === 'forbidden') setAccessLost(true);
   }, []);
 
   const { syncStatus, flush } = useLiveBroadcastSync({
@@ -97,8 +107,14 @@ export const LiveBroadcastProvider = ({ children, initial = null }: ProviderProp
       });
       setBroadcast({ session, matchId: String(Date.now()) });
       setStatus('live');
-    } catch {
+      setAccessLost(false);
+    } catch (e) {
       setStatus('idle');
+      if (errorStatus(e) === 403) {
+        setAccessLost(true);
+        setError('Diffusion impossible : vous n\'avez plus le droit de saisir pour cette équipe.');
+        return;
+      }
       setError('Impossible de démarrer la diffusion. Vérifier la connexion.');
     }
   }, [selectedTeam, matchName, isHome]);
@@ -112,11 +128,16 @@ export const LiveBroadcastProvider = ({ children, initial = null }: ProviderProp
       await endLiveSession(sessionId);
       setBroadcast(null);
       setStatus('idle');
-    } catch {
+    } catch (e) {
+      const closedReason = sessionClosedReason(e);
+      if (closedReason) {
+        handleSessionClosed(closedReason);
+        return;
+      }
       setStatus('live');
       setError('Impossible d\'arrêter la diffusion. Réessayer.');
     }
-  }, [sessionId, flush]);
+  }, [sessionId, flush, handleSessionClosed]);
 
   const setShowPlayerNames = useCallback(async (value: boolean) => {
     if (!sessionId) return;
@@ -124,10 +145,12 @@ export const LiveBroadcastProvider = ({ children, initial = null }: ProviderProp
     try {
       const session = await setLiveShowPlayerNames(sessionId, value);
       setBroadcast(prev => (prev ? { ...prev, session } : prev));
-    } catch {
-      setError('Impossible de modifier l\'affichage des noms.');
+    } catch (e) {
+      const closedReason = sessionClosedReason(e);
+      if (closedReason) handleSessionClosed(closedReason);
+      else setError('Impossible de modifier l\'affichage des noms.');
     }
-  }, [sessionId]);
+  }, [sessionId, handleSessionClosed]);
 
   // Quitter le match (reset, retour…) sans soumission : on termine la session.
   const sessionIdRef = useRef(sessionId);
@@ -156,8 +179,9 @@ export const LiveBroadcastProvider = ({ children, initial = null }: ProviderProp
     status,
     error,
     syncStatus,
+    accessLost,
     actions,
-  }), [broadcast, status, error, syncStatus, actions]);
+  }), [broadcast, status, error, syncStatus, accessLost, actions]);
 
   return (
     <LiveBroadcastContext.Provider value={value}>

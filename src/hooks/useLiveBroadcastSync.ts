@@ -12,10 +12,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LiveStatEvent } from '../data/liveStats';
 import type { LiveStatsMatchMeta, MatchLiveStatsPayload } from '../data/liveStatsPayload';
 import { buildLiveStatsPayload } from '../data/liveStatsPayload';
-import { LiveApiError, pushLiveSnapshot } from '../data/liveSessionApi';
+import { errorStatus } from '../data/apiError';
+import { pushLiveSnapshot } from '../data/liveSessionApi';
 
 export type SyncStatus = 'synced' | 'pending' | 'offline' | 'error';
-export type SessionClosedReason = 'ended' | 'notFound';
+export type SessionClosedReason = 'ended' | 'notFound' | 'forbidden';
+
+// Réponses après lesquelles la session n'est plus utilisable. 403 : accès à l'équipe retiré.
+const CLOSED_REASONS: Record<number, SessionClosedReason> = {
+  403: 'forbidden',
+  404: 'notFound',
+  409: 'ended',
+};
+
+export const sessionClosedReason = (error: unknown): SessionClosedReason | null =>
+  CLOSED_REASONS[errorStatus(error) ?? 0] ?? null;
 
 const DEBOUNCE_MS   = 1000;
 const RETRY_BASE_MS = 2000;
@@ -77,14 +88,14 @@ export function useLiveBroadcastSync({ sessionId, meta, sets, ongoingSet, onSess
           }
         } catch (e) {
           if (sessionRef.current !== sid) return; // session changée entre-temps
-          const status = e instanceof LiveApiError ? e.status : null;
-
-          if (status === 409 || status === 404) {
+          const closedReason = sessionClosedReason(e);
+          if (closedReason) {
             pendingRef.current = null;
-            onClosedRef.current(status === 409 ? 'ended' : 'notFound');
+            onClosedRef.current(closedReason);
             return;
           }
-          if (status === 400 || status === 403 || status === 413) {
+          const status = errorStatus(e);
+          if (status === 400 || status === 413) {
             // Erreur non rejouable : on attend le prochain changement.
             setSyncStatus('error');
             return;

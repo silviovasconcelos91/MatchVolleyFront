@@ -3,7 +3,9 @@ import {
   View, Text, TouchableOpacity, FlatList, ActivityIndicator, StatusBar, ListRenderItemInfo,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getTeamMatches } from '../data/matchApi';
+import { confirmAction } from '../components/confirmAction';
+import { errorStatus } from '../data/apiError';
+import { deleteMatch, getTeamMatches } from '../data/matchApi';
 import type { MatchSummary } from '../data/matchApi';
 import { COLORS, SPACING } from '../constants/theme';
 import { styles } from './TeamMatchListScreen.styles';
@@ -11,12 +13,15 @@ import { styles } from './TeamMatchListScreen.styles';
 type Props = {
   teamId: number;
   teamName: string;
+  canDelete: boolean; // propriétaire, API avec partage
   onBack: () => void;
   onSelectMatch: (matchId: string, matchDate: string) => void;
 };
 
 type MatchRowProps = {
   match: MatchSummary;
+  deleting: boolean;
+  onDelete: ((match: MatchSummary) => void) | null;
   onPress: (matchId: string, matchDate: string) => void;
 };
 
@@ -25,7 +30,7 @@ const formatDate = (iso: string): string => {
   return `${day}/${month}/${year}`;
 };
 
-const MatchRow = memo(({ match, onPress }: MatchRowProps) => {
+const MatchRow = memo(({ match, deleting, onDelete, onPress }: MatchRowProps) => {
   const won = (match.result ?? '').toLowerCase() === 'won';
   const hasLocation = match.home !== null && match.home !== undefined;
   const matchId = match.id ?? '';
@@ -63,20 +68,35 @@ const MatchRow = memo(({ match, onPress }: MatchRowProps) => {
             </View>
           )}
         </View>
+        {match.recordedBy && (
+          <Text style={styles.recordedBy} numberOfLines={1}>Saisi par {match.recordedBy}</Text>
+        )}
       </View>
 
       <Text style={styles.matchScore}>
         {match.mySets ?? 0} – {match.oppSets ?? 0}
       </Text>
+      {onDelete !== null && (
+        <TouchableOpacity
+          style={styles.deleteBtn}
+          onPress={() => onDelete(match)}
+          disabled={deleting}
+          accessibilityLabel="Supprimer le match"
+        >
+          <Text style={[styles.deleteBtnText, deleting && styles.deleteBtnTextDisabled]}>✕</Text>
+        </TouchableOpacity>
+      )}
       <Text style={styles.matchChevron}>›</Text>
     </TouchableOpacity>
   );
 });
 
-const TeamMatchListScreen = ({ teamId, teamName, onBack, onSelectMatch }: Props) => {
+const TeamMatchListScreen = ({ teamId, teamName, canDelete, onBack, onSelectMatch }: Props) => {
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -89,9 +109,41 @@ const TeamMatchListScreen = ({ teamId, teamName, onBack, onSelectMatch }: Props)
 
   useEffect(() => { load(); }, [load]);
 
+  const handleDelete = useCallback((match: MatchSummary) => {
+    const matchId = match.id;
+    if (!matchId) return;
+    confirmAction({
+      title: 'Supprimer le match',
+      message: `${match.title ?? '—'} du ${formatDate(match.date ?? '')} (${match.mySets ?? 0} – ${match.oppSets ?? 0})\n\n`
+        + 'Le match et ses stats seront supprimés définitivement, pour tous les membres.',
+      confirmLabel: 'Supprimer',
+      onConfirm: async () => {
+        setDeletingId(matchId);
+        setDeleteError(null);
+        try {
+          await deleteMatch(matchId);
+        } catch (e) {
+          // 404 : déjà supprimé, on le retire aussi de la liste.
+          if (errorStatus(e) !== 404) {
+            setDeleteError('Impossible de supprimer le match. Vérifier la connexion.');
+            return;
+          }
+        } finally {
+          setDeletingId(null);
+        }
+        setMatches(prev => prev.filter(m => m.id !== matchId));
+      },
+    });
+  }, []);
+
   const renderMatch = useCallback(({ item }: ListRenderItemInfo<MatchSummary>) => (
-    <MatchRow match={item} onPress={onSelectMatch} />
-  ), [onSelectMatch]);
+    <MatchRow
+      match={item}
+      deleting={deletingId !== null}
+      onDelete={canDelete ? handleDelete : null}
+      onPress={onSelectMatch}
+    />
+  ), [onSelectMatch, canDelete, handleDelete, deletingId]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -120,6 +172,8 @@ const TeamMatchListScreen = ({ teamId, teamName, onBack, onSelectMatch }: Props)
           </TouchableOpacity>
         </View>
       )}
+
+      {deleteError !== null && <Text style={styles.deleteError}>{deleteError}</Text>}
 
       {!loading && error === null && (
         <FlatList<MatchSummary>

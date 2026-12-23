@@ -8,6 +8,7 @@
 
 import { client } from './openapi/client.gen';
 import { API_URL } from './api';
+import { ApiError } from './apiError';
 import type { MatchLiveStatsPayload } from './liveStatsPayload';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -76,15 +77,6 @@ export type PublicLiveView = {
 
 type ApiEnvelope<T> = { data: T; message: string; status: number };
 
-// Erreur portant le statut HTTP (404 expirée, 409 terminée…)
-export class LiveApiError extends Error {
-  readonly status: number | null;
-  constructor(message: string, status: number | null) {
-    super(message);
-    this.status = status;
-  }
-}
-
 // ─── Endpoints authentifiés ───────────────────────────────────────────────────
 
 const unwrap = <T>(
@@ -92,7 +84,7 @@ const unwrap = <T>(
   message: string,
 ): T => {
   if (response.error !== undefined || response.data === undefined) {
-    throw new LiveApiError(message, response.response?.status ?? null);
+    throw new ApiError(message, response.response);
   }
   return (response.data as ApiEnvelope<T>).data;
 };
@@ -170,7 +162,7 @@ export const getPublicLiveView = async (
     const retryAfter = Number(res.headers.get('Retry-After'));
     return { kind: 'rateLimited', retryAfterMs: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 10_000 };
   }
-  if (!res.ok) throw new LiveApiError('Failed to fetch live view', res.status);
+  if (!res.ok) throw new ApiError('Failed to fetch live view', res);
 
   const body = await res.json() as ApiEnvelope<PublicLiveView>;
   return { kind: 'ok', view: body.data, etag: res.headers.get('ETag') };

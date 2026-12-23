@@ -1,4 +1,5 @@
 import { API_URL } from './api';
+import { rateLimitMessage } from './apiError';
 
 type AuthResponse = {
   accessToken: string;
@@ -24,15 +25,9 @@ const postAuth = (action: string, body: object): Promise<Response> =>
     body: JSON.stringify(body),
   });
 
-// Login and register share a per-IP rate limit.
-function rateLimitMessage(res: Response): string {
-  const seconds = Number(res.headers.get('Retry-After'));
-  const delay = seconds > 0 ? `${Math.ceil(seconds)} s` : 'une minute';
-  return `Trop de tentatives. Réessayez dans ${delay}.`;
-}
-
 async function parseOrThrow<T>(res: Response): Promise<T> {
-  if (res.status === 429) throw new Error(rateLimitMessage(res));
+  // Login and register share a per-IP rate limit.
+  if (res.status === 429) throw new Error(rateLimitMessage(res.headers.get('Retry-After')));
   // A proxy error page is not JSON: fall back to the generic message.
   const body = await res.json().catch(() => null) as ApiWrapper<T> | null;
   if (!res.ok || !body) throw new Error(body?.message ?? 'Erreur inconnue');

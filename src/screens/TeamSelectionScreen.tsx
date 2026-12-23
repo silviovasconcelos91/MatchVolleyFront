@@ -11,7 +11,7 @@
 //    teams   → liste des équipes disponibles
 // ─────────────────────────────────────────────
 
-import React, { useCallback, memo } from 'react';
+import React, { useCallback, useMemo, memo } from 'react';
 import {
   View, Text, TouchableOpacity, FlatList,
   StyleSheet, ActivityIndicator, StatusBar, ListRenderItemInfo,
@@ -19,7 +19,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTeam } from '../context/TeamContext';
 import { useMatch } from '../context/MatchContext';
+import { canRecordMatches } from '../data/teams';
 import type { Team } from '../data/teams';
+import SharedTeamBadge from '../components/SharedTeamBadge';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../constants/theme';
 
 // ── Composant ligne équipe (mémoïsé) ──
@@ -45,6 +47,7 @@ const TeamRow = memo(({ team, onPress }: TeamRowProps) => (
     <View style={styles.teamInfo}>
       <Text style={styles.teamName}>{team.name}</Text>
       <Text style={styles.teamCity}>{team.city}</Text>
+      <SharedTeamBadge team={team} />
     </View>
 
     {/* Compteur de joueurs + chevron */}
@@ -59,7 +62,11 @@ const TeamRow = memo(({ team, onPress }: TeamRowProps) => (
 const TeamSelectionScreen = () => {
   const { state, actions } = useTeam();
   const { actions: matchActions } = useMatch();
-  const { teams, loading, error } = state;
+  const { teams } = state;
+  // Équipes déjà chargées : une actualisation en cours ou en échec (hors ligne) ne les cache pas.
+  const loading = state.loading && teams.length === 0;
+  const error = teams.length === 0 ? state.error : null;
+  const recordableTeams = useMemo(() => teams.filter(canRecordMatches), [teams]);
 
   const handleSelectTeam = useCallback((teamId: number) => {
     actions.selectTeam(teamId);
@@ -105,13 +112,17 @@ const TeamSelectionScreen = () => {
 
       {!loading && error === null && (
         <FlatList<Team>
-          data={teams}
+          data={recordableTeams}
           keyExtractor={item => String(item.id)}
           renderItem={renderTeam}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={{ height: SPACING.sm }} />}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>Aucune équipe disponible.</Text>
+            <Text style={styles.emptyText}>
+              {teams.length === 0
+                ? 'Aucune équipe disponible.'
+                : 'Vos équipes partagées sont en consultation seule : leur propriétaire peut vous donner le droit de saisir.'}
+            </Text>
           }
         />
       )}
