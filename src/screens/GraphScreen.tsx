@@ -4,7 +4,7 @@ import { useMatch } from '../context/MatchContext';
 import type { MatchHistoryEvent } from '../context/MatchContext';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../constants/theme';
 import { useContentWidth } from '../hooks/useContentWidth';
-import PointsCurve from '../components/PointsCurve';
+import PointsCurve, { POINT_COLORS } from '../components/PointsCurve';
 
 const PAD = 30;
 
@@ -104,6 +104,10 @@ const GraphScreen = () => {
           <Text style={styles.legendText}>Mon équipe</Text>
         </View>
         <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: POINT_COLORS.mine }]} />
+          <Text style={styles.legendText}>Mon point</Text>
+        </View>
+        <View style={styles.legendItem}>
           <View style={styles.legendDot} />
           <Text style={styles.legendText}>Point adverse</Text>
         </View>
@@ -187,6 +191,7 @@ const styles = StyleSheet.create({
 
   legend: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: SPACING.xl,
     marginTop: SPACING.md,

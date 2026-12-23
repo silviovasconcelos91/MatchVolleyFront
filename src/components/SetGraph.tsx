@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { COLORS, SPACING, FONT_SIZE } from '../constants/theme';
 import { useContentWidth } from '../hooks/useContentWidth';
-import PointsCurve, { markerColor } from './PointsCurve';
+import PointsCurve, { POINT_COLORS, markerColor } from './PointsCurve';
 import type { CurveMarker } from './PointsCurve';
 
 type Props = {
@@ -44,6 +44,10 @@ const SetGraph = ({ timeline, finalMyScore, finalOppScore, timeouts = [], startS
           <Text style={styles.legendText}>Mon équipe</Text>
         </View>
         <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: POINT_COLORS.mine }]} />
+          <Text style={styles.legendText}>Mon point</Text>
+        </View>
+        <View style={styles.legendItem}>
           <View style={styles.legendDot} />
           <Text style={styles.legendText}>Point adverse</Text>
         </View>
@@ -70,6 +74,7 @@ const styles = StyleSheet.create({
   },
   legend: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: SPACING.xl,
     marginTop: SPACING.sm,

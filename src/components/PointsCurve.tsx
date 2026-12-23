@@ -18,6 +18,9 @@ export type CurveMarker = CurvePoint & { team: 'mine' | 'opp' };
 export const markerColor = (team: CurveMarker['team']): string =>
   team === 'mine' ? COLORS.yellow : COLORS.pink;
 
+// Repères des points marqués. La ligne est bleue : du bleu ne s'y verrait pas.
+export const POINT_COLORS = { mine: COLORS.green, opp: COLORS.pink } as const;
+
 type Props = {
   points:     CurvePoint[];   // commence au score de départ (0-0, négatif si malus)
   size:       number;         // côté du carré SVG
@@ -84,12 +87,13 @@ const PointsCurve = ({
         <Polyline points={polylinePoints} fill="none" stroke={COLORS.blue} strokeWidth={lineWidth} strokeLinejoin="round" strokeLinecap="round" />
       )}
 
-      {/* Points adverses (rose) */}
+      {/* Un repère par point marqué : vert = mon équipe, rose = adversaire */}
       {points.map((pt, i) => {
         if (i === 0) return null;
         const prev = points[i - 1];
-        if (pt.y <= prev.y) return null;
-        return <Circle key={`a${i}`} cx={toX(pt.x)} cy={toY(pt.y)} r={dotRadius} fill={COLORS.pink} />;
+        const color = pt.x > prev.x ? POINT_COLORS.mine : pt.y > prev.y ? POINT_COLORS.opp : null;
+        if (!color) return null;
+        return <Circle key={`a${i}`} cx={toX(pt.x)} cy={toY(pt.y)} r={dotRadius} fill={color} />;
       })}
 
       {/* Temps morts : carré cerclé au score de l'appel (décalé si les deux équipes au même score) */}
