@@ -11,6 +11,7 @@ export const COLORS = {
   bgApp:        '#0d1b2a',   // fond principal (bleu très sombre)
   bgCard:       '#111f2e',   // fond des cartes et sections
   bgInput:      '#0d1b2a',   // fond des champs / boutons secondaires
+  bgError:      '#2a0f0f',   // fond des bandeaux d'erreur
 
   // ── Bordures ──
   border:       '#1e3a50',   // bordure standard
@@ -21,6 +22,7 @@ export const COLORS = {
   textSecondary:'#7aabb8',   // texte secondaire (bleu clair)
   textMuted:    '#4a7a9b',   // texte discret (labels, hints)
   textDark:     '#2a4a60',   // texte très discret / désactivé
+  onAccent:     '#ffffff',   // texte / icône sur fond coloré
 
   // ── Couleurs d'action ──
   green:        '#00b06a',   // succès, points gagnés

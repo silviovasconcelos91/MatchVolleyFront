@@ -3,7 +3,7 @@
  *  - baseUrl from API_URL (overrides the localhost:8080 hardcoded in client.gen.ts)
  *  - request interceptor: injects Authorization: Bearer <accessToken>
  *  - response interceptor: on 401 → refresh token → retry;
- *                          on refresh failure → triggerUnauthenticated()
+ *                          refresh token refused → session expired
  *
  * NOTE: Lives outside src/data/openapi/ on purpose — `npm run generate-api`
  * wipes that output folder and would delete this hand-written file.
@@ -11,7 +11,7 @@
  * Import this file before any SDK call — the side effects register the interceptors.
  */
 
-import { API_URL, doRefresh } from './api';
+import { API_URL, expireSession, refreshSession } from './api';
 import { tokenStore } from './tokenStore';
 import { client } from './openapi/client.gen';
 import type { ResolvedRequestOptions } from './openapi/client/types.gen';
@@ -34,12 +34,9 @@ client.interceptors.response.use(
   async (response: Response, request: Request, opts: ResolvedRequestOptions): Promise<Response> => {
     if (response.status !== 401) return response;
 
-    const refreshed = await doRefresh();
-
-    if (!refreshed) {
-      tokenStore.triggerUnauthenticated();
-      return response;
-    }
+    const result = await refreshSession();
+    if (result === 'rejected') await expireSession();
+    if (result !== 'refreshed') return response;
 
     // Rebuild request from scratch — request.body is consumed after the initial fetch,
     // so new Request(request, { headers }) would send an empty body on retry.

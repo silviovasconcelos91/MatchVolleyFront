@@ -140,45 +140,6 @@ const styles = StyleSheet.create({
     lineHeight: FONT_SIZE.xl,
   },
 
-  // Carte inactive
-  cardDisabled: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    backgroundColor: COLORS.bgCard,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
-    opacity: 0.5,
-  },
-  cardIconDisabled: {
-    fontSize: 28,
-  },
-  cardTitleDisabled: {
-    fontSize: FONT_SIZE.lg,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  cardDescDisabled: {
-    fontSize: FONT_SIZE.sm,
-    color: COLORS.textDark,
-    marginTop: 2,
-  },
-
-  comingSoon: {
-    backgroundColor: COLORS.bgInput,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 3,
-  },
-  comingSoonText: {
-    fontSize: FONT_SIZE.xs,
-    color: COLORS.textDark,
-  },
-
   logoutButton: {
     alignItems: 'center',
     paddingVertical: SPACING.md,

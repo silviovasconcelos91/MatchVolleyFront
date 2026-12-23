@@ -17,55 +17,31 @@ type ApiWrapper<T> = {
   status: number;
 };
 
-async function parseOrThrow<T>(res: Response, reqBody: object): Promise<T> {
-  const body: ApiWrapper<T> = await res.json() as ApiWrapper<T>;
-  if (!res.ok) {
-    throw new Error(body.message ?? 'Erreur inconnue');
-  }
+const postAuth = (action: string, body: object): Promise<Response> =>
+  fetch(`${API_URL}/api/v1/auth:${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+async function parseOrThrow<T>(res: Response): Promise<T> {
+  // A proxy error page is not JSON: fall back to the generic message.
+  const body = await res.json().catch(() => null) as ApiWrapper<T> | null;
+  if (!res.ok || !body) throw new Error(body?.message ?? 'Erreur inconnue');
   return body.data;
 }
 
-export async function apiLogin(email: string, password: string): Promise<AuthResponse> {
-  const url     = `${API_URL}/api/v1/auth:login`;
-  const reqBody = { email, password };
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(reqBody),
-  });
-  return parseOrThrow<AuthResponse>(res, reqBody);
-}
+export const apiLogin = async (email: string, password: string): Promise<AuthResponse> =>
+  parseOrThrow<AuthResponse>(await postAuth('login', { email, password }));
 
-export async function apiRegister(
+export const apiRegister = async (
   email: string,
   pseudo: string,
   password: string,
-): Promise<UserResponse> {
-  const url     = `${API_URL}/api/v1/auth:register`;
-  const reqBody = { email, pseudo, password };
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(reqBody),
-  });
-  return parseOrThrow<UserResponse>(res, reqBody);
-}
+): Promise<UserResponse> =>
+  parseOrThrow<UserResponse>(await postAuth('register', { email, pseudo, password }));
 
-export async function apiRefreshTokens(refreshToken: string): Promise<AuthResponse> {
-  const url     = `${API_URL}/api/v1/auth:refresh`;
-  const reqBody = { refreshToken };
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(reqBody),
-  });
-  return parseOrThrow<AuthResponse>(res, reqBody);
-}
-
-export async function apiLogout(refreshToken: string): Promise<void> {
-  await fetch(`${API_URL}/api/v1/auth:logout`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  }).catch(() => {});
-}
+// Best effort: the local session is cleared whatever the backend answers.
+export const apiLogout = async (refreshToken: string): Promise<void> => {
+  await postAuth('logout', { refreshToken }).catch(() => undefined);
+};

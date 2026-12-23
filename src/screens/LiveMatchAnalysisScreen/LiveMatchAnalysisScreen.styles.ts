@@ -1,0 +1,475 @@
+import { StyleSheet } from 'react-native';
+import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../../constants/theme';
+
+export const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.bgApp,
+  },
+  header: {
+    backgroundColor: COLORS.bgCard,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.lg,
+  },
+  backBtn: {
+    alignSelf: 'flex-start',
+    marginBottom: SPACING.sm,
+  },
+  backBtnText: {
+    fontSize: FONT_SIZE.md,
+    color: COLORS.textMuted,
+  },
+  headerTitle: {
+    fontSize: FONT_SIZE.xl,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    letterSpacing: 0.5,
+  },
+  headerSubtitle: {
+    fontSize: FONT_SIZE.md,
+    color: COLORS.textMuted,
+    marginTop: SPACING.xs,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.xxl,
+  },
+  errorText: {
+    fontSize: FONT_SIZE.lg,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    marginBottom: SPACING.lg,
+  },
+  retryBtn: {
+    borderWidth: 1,
+    borderColor: COLORS.blue,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.sm,
+  },
+  retryBtnText: {
+    fontSize: FONT_SIZE.md,
+    color: COLORS.blue,
+  },
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bgCard,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: SPACING.sm,
+  },
+  tabLabel: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textMuted,
+  },
+  tabLabelActive: {
+    color: COLORS.blue,
+    fontWeight: '500',
+  },
+  tabIndicator: {
+    height: 2,
+    width: '60%',
+    marginTop: 4,
+    backgroundColor: 'transparent',
+    borderRadius: 1,
+  },
+  tabIndicatorActive: {
+    backgroundColor: COLORS.blue,
+  },
+  screenContainer: {
+    flex: 1,
+  },
+  tabScroll: {
+    flex: 1,
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.md,
+  },
+  scoreCard: {
+    backgroundColor: COLORS.bgCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+    gap: SPACING.sm,
+  },
+  resultBadge: {
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderWidth: 1,
+  },
+  resultBadgeWin: {
+    backgroundColor: `${COLORS.green}22`,
+    borderColor: `${COLORS.green}44`,
+  },
+  resultBadgeLoss: {
+    backgroundColor: `${COLORS.red}22`,
+    borderColor: `${COLORS.red}44`,
+  },
+  resultBadgeText: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  resultBadgeTextWin: {
+    color: COLORS.greenLight,
+  },
+  resultBadgeTextLoss: {
+    color: COLORS.redLight,
+  },
+  scoreRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 2,
+  },
+  scoreMain: {
+    fontSize: 36,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  scoreSep: {
+    fontSize: 28,
+    color: COLORS.textMuted,
+    fontWeight: '300',
+  },
+  scoreUnit: {
+    fontSize: FONT_SIZE.md,
+    color: COLORS.textMuted,
+    marginLeft: SPACING.xs,
+  },
+  scoreSecondary: {
+    fontSize: FONT_SIZE.xxl,
+    fontWeight: '500',
+    color: COLORS.textSecondary,
+  },
+  scoreSepSecondary: {
+    fontSize: FONT_SIZE.xl,
+    color: COLORS.textMuted,
+  },
+  scoreUnitSecondary: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textMuted,
+    marginLeft: SPACING.xs,
+  },
+  cardLabel: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textMuted,
+    letterSpacing: 1.5,
+    marginBottom: SPACING.xs,
+    marginLeft: SPACING.xs,
+  },
+  teamCard: {
+    backgroundColor: COLORS.bgCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
+    marginBottom: SPACING.md,
+  },
+  oppCardInset: {
+    paddingHorizontal: SPACING.md,
+  },
+  oppCard: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
+  oppTile: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.sm,
+    alignItems: 'center',
+    gap: 2,
+  },
+  oppTileValue: {
+    fontSize: FONT_SIZE.xxl,
+    fontWeight: '600',
+  },
+  oppTileLabel: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textMuted,
+  },
+  statSection: {
+    padding: SPACING.md,
+  },
+  statHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
+  statSectionLabel: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textMuted,
+    letterSpacing: 1,
+  },
+  statRatio: {
+    fontSize: FONT_SIZE.xl,
+    fontWeight: '700',
+  },
+  progressTrack: {
+    height: 6,
+    backgroundColor: COLORS.bgInput,
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginBottom: SPACING.sm,
+  },
+  progressFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  neutralChips: {
+    marginTop: SPACING.sm,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
+  },
+  chip: {
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    alignItems: 'center',
+    minWidth: 72,
+  },
+  chipCount: {
+    fontSize: 28,
+    fontWeight: '700',
+  },
+  chipLabel: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textMuted,
+    marginTop: 3,
+    textAlign: 'center',
+  },
+  emptySection: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textMuted,
+    fontStyle: 'italic',
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginHorizontal: SPACING.md,
+  },
+  setAccordion: {
+    backgroundColor: COLORS.bgCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
+    marginBottom: SPACING.sm,
+    overflow: 'hidden',
+  },
+  setHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.md,
+    gap: SPACING.sm,
+  },
+  setTitle: {
+    fontSize: FONT_SIZE.lg,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  setScore: {
+    fontSize: FONT_SIZE.lg,
+    fontWeight: '700',
+  },
+  setChevron: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textMuted,
+    marginLeft: SPACING.xs,
+  },
+  setContent: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  setAdversaireHeader: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    marginBottom: SPACING.xs,
+  },
+  timelineSection: {
+    padding: SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  timelineLabel: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textMuted,
+    letterSpacing: 1,
+    marginBottom: SPACING.sm,
+  },
+  journalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: SPACING.sm,
+  },
+  journalRowMine: {
+    backgroundColor: 'transparent',
+  },
+  journalRowOpp: {
+    backgroundColor: `${COLORS.bgInput}66`,
+  },
+  jerseyBadge: {
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    minWidth: 36,
+    alignItems: 'center',
+  },
+  jerseyBadgeText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+  },
+  journalScore: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textMuted,
+    fontVariant: ['tabular-nums'],
+    width: 42,
+  },
+  journalAction: {
+    fontSize: FONT_SIZE.sm,
+    flex: 1,
+  },
+  journalPlayer: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textSecondary,
+    maxWidth: 120,
+    textAlign: 'right',
+  },
+  playerAccordionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.md,
+    gap: SPACING.sm,
+  },
+  playerBadge: {
+    borderWidth: 1,
+    borderColor: `${COLORS.blue}55`,
+    backgroundColor: `${COLORS.blue}18`,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    minWidth: 44,
+    alignItems: 'center',
+  },
+  playerBadgeText: {
+    fontSize: FONT_SIZE.md,
+    fontWeight: '700',
+    color: COLORS.blue,
+  },
+  playerNameText: {
+    flex: 1,
+    fontSize: FONT_SIZE.lg,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  playerCard: {
+    marginBottom: SPACING.md,
+  },
+  playerCardExpanded: {
+    borderColor: `${COLORS.blue}88`,
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.blue,
+    marginBottom: SPACING.xl,
+  },
+  playerAccordionHeaderExpanded: {
+    backgroundColor: `${COLORS.blue}18`,
+  },
+  playerSetLabel: {
+    backgroundColor: COLORS.bgInput,
+    color: COLORS.blue,
+    fontWeight: '600',
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.sm,
+  },
+  setExpandedSection: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  setLabel: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textMuted,
+    letterSpacing: 1,
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xs,
+  },
+  placeholder: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  placeholderText: {
+    fontSize: FONT_SIZE.lg,
+    color: COLORS.textMuted,
+  },
+  trajRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingVertical: 3,
+  },
+  trajRowLabel: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textSecondary,
+    width: 52,
+  },
+  bar: {
+    flex: 1,
+    height: 6,
+    backgroundColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    overflow: 'hidden',
+  },
+  barFillYellow: {
+    height: 6,
+    borderRadius: 4,
+    backgroundColor: COLORS.yellow,
+  },
+  trajRowVal: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textPrimary,
+    width: 72,
+    textAlign: 'right',
+  },
+  attackTrajectoryRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+    paddingVertical: 3,
+  },
+  attackPosLabel: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textSecondary,
+    fontWeight: '600',
+    width: 32,
+  },
+  attackTrajList: {
+    flex: 1,
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textPrimary,
+  },
+});

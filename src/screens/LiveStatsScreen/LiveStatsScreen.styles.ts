@@ -2,38 +2,9 @@ import { StyleSheet } from 'react-native';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../../constants/theme';
 
 export const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.bgApp,
-  },
   tabRoot: {
     flex: 1,
     backgroundColor: COLORS.bgApp,
-  },
-
-  // ── Header ──
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.xl,
-    paddingVertical: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.bgCard,
-  },
-  headerBtn: {
-    fontSize: FONT_SIZE.xl,
-    color: COLORS.textSecondary,
-  },
-  headerTitle: {
-    fontSize: FONT_SIZE.xl,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-  },
-  headerReset: {
-    fontSize: FONT_SIZE.lg,
-    color: COLORS.redLight,
   },
 
   // ── Court ──
@@ -278,15 +249,6 @@ export const styles = StyleSheet.create({
   // Kept for substitution modal scroll
   modalScroll: {
     flex: 1,
-  },
-  modalCard: {
-    width: '100%',
-    height: '80%',
-    backgroundColor: COLORS.bgCard,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
   },
   modalTitle: {
     fontSize: FONT_SIZE.xxl,

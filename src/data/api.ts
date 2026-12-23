@@ -5,69 +5,52 @@ function resolveApiUrl(): string {
   const configured: string | undefined = Constants.expoConfig?.extra?.apiUrl;
   if (configured) return configured;
 
+  // Clear-text HTTP is only acceptable against the local dev server.
   const hostUri: string | undefined = Constants.expoConfig?.hostUri;
-  if (hostUri) return `http://${hostUri.split(':')[0]}:8080`;
+  if (__DEV__ && hostUri) return `http://${hostUri.split(':')[0]}:8080`;
 
   return 'https://volleymatch-production.up.railway.app';
 }
 
 export const API_URL = resolveApiUrl();
 
-export const pingBackend = (): void => {
-  apiFetch(`${API_URL}/api/v1/teams`).catch(() => {});
-};
-
 type RefreshBody = { data: { accessToken: string; refreshToken: string } };
 
-async function doRefreshInner(): Promise<boolean> {
+// rejected    → the backend refused the refresh token: the session is over.
+// unavailable → network or server failure: the tokens may still be valid, keep them.
+export type RefreshResult = 'refreshed' | 'rejected' | 'unavailable';
+
+const REJECTED_STATUSES = new Set([400, 401, 403, 404]);
+
+async function requestRefresh(): Promise<RefreshResult> {
   const { refreshToken } = tokenStore.getTokens();
-  if (!refreshToken) return false;
+  if (!refreshToken) return 'rejected';
   try {
     const res = await fetch(`${API_URL}/api/v1/auth:refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
     });
-    if (!res.ok) return false;
+    if (!res.ok) return REJECTED_STATUSES.has(res.status) ? 'rejected' : 'unavailable';
     const body = await res.json() as RefreshBody;
+    // Logged out (or logged in again) while the request was in flight: drop these tokens.
+    if (tokenStore.getTokens().refreshToken !== refreshToken) return 'unavailable';
     await tokenStore.persistTokens(body.data.accessToken, body.data.refreshToken);
-    return true;
+    return 'refreshed';
   } catch {
-    return false;
+    return 'unavailable';
   }
 }
 
-let _refreshPromise: Promise<boolean> | null = null;
+let refreshPromise: Promise<RefreshResult> | null = null;
 
-export async function doRefresh(): Promise<boolean> {
-  if (_refreshPromise) return _refreshPromise;
-  _refreshPromise = doRefreshInner().finally(() => { _refreshPromise = null; });
-  return _refreshPromise;
+// Concurrent callers share a single refresh request.
+export function refreshSession(): Promise<RefreshResult> {
+  refreshPromise ??= requestRefresh().finally(() => { refreshPromise = null; });
+  return refreshPromise;
 }
 
-export const apiFetch = async (url: string, options?: RequestInit): Promise<Response> => {
-  const { accessToken } = tokenStore.getTokens();
-
-  const headers: Record<string, string> = {
-    ...(options?.headers as Record<string, string>),
-    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-  };
-
-  const res = await fetch(url, { ...options, headers });
-
-  if (res.status !== 401) return res;
-
-  const refreshed = await doRefresh();
-  if (refreshed) {
-    const { accessToken: newToken } = tokenStore.getTokens();
-    const retryHeaders: Record<string, string> = {
-      ...(options?.headers as Record<string, string>),
-      ...(newToken ? { Authorization: `Bearer ${newToken}` } : {}),
-    };
-    return fetch(url, { ...options, headers: retryHeaders });
-  }
-
+export async function expireSession(): Promise<void> {
   await tokenStore.clearPersisted();
   tokenStore.triggerUnauthenticated();
-  return res;
-};
+}

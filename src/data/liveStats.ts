@@ -96,9 +96,6 @@ export const LIVE_ACTION_BY_KEY: Record<LiveActionKey, LiveActionDef> =
     return acc;
   }, {} as Record<LiveActionKey, LiveActionDef>);
 
-// Zones disposées en grille volley : avant 4-3-2, arrière 5-6-1.
-export const LIVE_ZONE_DISPLAY_ORDER: number[] = [4, 3, 2, 5, 6, 1];
-
 // Un événement saisi. Pour l'adversaire, playerId = numéro de maillot.
 export type LiveStatEvent = {
   id: string;
@@ -115,9 +112,6 @@ export type LiveStatEvent = {
   malusAmount?: 1 | 2;       // uniquement pour actionKey 'malus' : points retirés à `team`
   ts: number;
 };
-
-// Numéros de maillot proposés côté adversaire.
-export const OPP_JERSEYS: number[] = Array.from({ length: 15 }, (_, i) => i + 1);
 
 // Combien de points/fautes rapporte une action, du point de vue de l'équipe qui la réalise.
 export const isPointFor = (def: LiveActionDef): boolean => def.category === 'point';

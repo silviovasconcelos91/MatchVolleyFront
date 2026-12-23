@@ -21,13 +21,16 @@ export const tokenStore = {
       secureStorage.setItem(REFRESH_KEY, refresh),
     ]);
   },
-  // Read persisted tokens from storage without touching in-memory state.
-  loadPersisted: async (): Promise<{ accessToken: string | null; refreshToken: string | null }> => {
+  // Load persisted tokens into memory. Returns false when there is no stored session.
+  restorePersisted: async (): Promise<boolean> => {
     const [accessToken, refreshToken] = await Promise.all([
       secureStorage.getItem(ACCESS_KEY),
       secureStorage.getItem(REFRESH_KEY),
     ]);
-    return { accessToken, refreshToken };
+    if (!accessToken || !refreshToken) return false;
+    _accessToken = accessToken;
+    _refreshToken = refreshToken;
+    return true;
   },
   // Clear in-memory tokens and remove them from storage.
   clearPersisted: async (): Promise<void> => {

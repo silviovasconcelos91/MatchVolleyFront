@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import Svg, { Line, Polyline, Circle, Text as SvgText, Rect } from 'react-native-svg';
 import { useMatch } from '../context/MatchContext';
 import type { MatchHistoryEvent } from '../context/MatchContext';
 import { COLORS, SPACING, FONT_SIZE, RADIUS } from '../constants/theme';
@@ -29,12 +28,9 @@ const GraphScreen = () => {
   const contentWidth = useContentWidth();
   const GRAPH_SIZE = contentWidth - SPACING.xl * 2 - SPACING.md * 2;
 
-  const [viewedSet, setViewedSet] = useState(setNum);
-
-  // Suivre le set courant si l'utilisateur n'a pas changé manuellement
-  useEffect(() => {
-    setViewedSet(setNum);
-  }, [setNum]);
+  // Choix manuel valable jusqu'au changement de set ; sinon on suit le set courant.
+  const [picked, setPicked] = useState<{ set: number; during: number } | null>(null);
+  const viewedSet = picked?.during === setNum ? picked.set : setNum;
 
   const isCurrent = viewedSet === setNum;
 
@@ -48,14 +44,6 @@ const GraphScreen = () => {
   const displayScore = isCurrent
     ? { my: myScore, opp: oppScore }
     : { my: completedSet?.myScore ?? 0, opp: completedSet?.oppScore ?? 0 };
-
-  const maxVal = Math.max(25, displayScore.my + 3, displayScore.opp + 3);
-
-  const toX = (v: number) => PAD + (v / maxVal) * (GRAPH_SIZE - PAD * 2);
-  const toY = (v: number) => GRAPH_SIZE - PAD - (v / maxVal) * (GRAPH_SIZE - PAD * 2);
-
-  const polylinePoints = points.map(pt => `${toX(pt.x)},${toY(pt.y)}`).join(' ');
-  const axisLabels = [0, 5, 10, 15, 20, 25].filter(v => v <= maxVal);
 
   // Construire la liste des sets disponibles (1 … setNum)
   const availableSets = Array.from({ length: setNum }, (_, i) => i + 1);
@@ -73,7 +61,7 @@ const GraphScreen = () => {
               <TouchableOpacity
                 key={s}
                 style={[styles.setTab, active && styles.setTabActive]}
-                onPress={() => setViewedSet(s)}
+                onPress={() => setPicked({ set: s, during: setNum })}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.setTabText, active && styles.setTabTextActive]}>

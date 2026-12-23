@@ -9,9 +9,8 @@
 //  Usage : const { state, actions } = useTeam();
 // ─────────────────────────────────────────────
 
-import React, { createContext, useContext, useReducer, useState, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { fetchTeams, Team } from '../data/teams';
-import { pingBackend } from '../data/api';
 
 // ── Types d'actions du reducer ──
 const TEAM_ACTION_TYPES = {
@@ -92,8 +91,6 @@ export const TeamProvider = ({ children }: { children: React.ReactNode }) => {
 
   const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(() => { pingBackend(); }, []);
-
   useEffect(() => {
     dispatch({ type: TEAM_ACTION_TYPES.FETCH_START });
     fetchTeams()
@@ -104,14 +101,17 @@ export const TeamProvider = ({ children }: { children: React.ReactNode }) => {
       }));
   }, [reloadKey]);
 
-  const actions: TeamContextValue['actions'] = {
+  // dispatch et setReloadKey sont stables : actions mémorisées une fois.
+  const actions = useMemo<TeamContextValue['actions']>(() => ({
     selectTeam: (teamId) => dispatch({ type: TEAM_ACTION_TYPES.SELECT_TEAM, payload: teamId }),
     clearTeam:  ()       => dispatch({ type: TEAM_ACTION_TYPES.CLEAR_TEAM }),
     reload:     ()       => setReloadKey(k => k + 1),
-  };
+  }), []);
+
+  const value = useMemo(() => ({ state, actions }), [state, actions]);
 
   return (
-    <TeamContext.Provider value={{ state, actions }}>
+    <TeamContext.Provider value={value}>
       {children}
     </TeamContext.Provider>
   );

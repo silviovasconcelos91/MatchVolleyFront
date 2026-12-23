@@ -96,7 +96,7 @@ const CourtView = ({ pins, onLayout }: CourtViewProps) => {
 // ── Écran principal ──
 const PositionScreen = () => {
   const { state } = useMatch();
-  const { matchPlayers, rosterValidated } = state;
+  const { matchPlayers } = state;
 
   const [rotIdx, setRotIdx]     = useState(() => getInitialIdx(matchPlayers));
   const [courtSize, setCourtSize] = useState({ w: 0, h: 0 });

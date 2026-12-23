@@ -33,7 +33,9 @@ const SetBanner = () => {
   const matchOver   = mySets === 3 || oppSets === 3;
   const titleColor  = won ? COLORS.greenLight : COLORS.redLight;
   const borderColor = won ? `${COLORS.green}55` : `${COLORS.red}44`;
-  const titleText   = won ? `Set ${setNum} remporté !` : `Set ${setNum} perdu`;
+  const titleText   = won ? `Set ${setNum} remporté !`
+    : setWinner === 'opp' ? `Set ${setNum} perdu`
+    : `Set ${setNum} : égalité`;
   const subtitleText = `${myScore} – ${oppScore}  ·  Sets : ${mySets} – ${oppSets}`;
 
   return (
@@ -91,7 +93,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.red,
   },
   btnText: {
-    color: '#ffffff',
+    color: COLORS.onAccent,
     fontSize: FONT_SIZE.lg,
     fontWeight: '500',
   },

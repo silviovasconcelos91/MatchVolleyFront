@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useReducer } from 'react';
-import { apiLogin, apiLogout, apiRefreshTokens, apiRegister } from '../data/authApi';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from 'react';
+import { expireSession, refreshSession } from '../data/api';
+import { apiLogin, apiLogout, apiRegister } from '../data/authApi';
 import { tokenStore } from '../data/tokenStore';
 
 type AuthState = {
@@ -11,7 +12,7 @@ type AuthAction =
   | { type: 'AUTHENTICATED' }
   | { type: 'UNAUTHENTICATED' };
 
-function authReducer(state: AuthState, action: AuthAction): AuthState {
+function authReducer(_state: AuthState, action: AuthAction): AuthState {
   switch (action.type) {
     case 'AUTHENTICATED':
       return { isAuthenticated: true, loading: false };
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async (): Promise<void> => {
     const { refreshToken } = tokenStore.getTokens();
     if (refreshToken) {
-      apiLogout(refreshToken);
+      void apiLogout(refreshToken);
     }
     await tokenStore.clearPersisted();
     dispatch({ type: 'UNAUTHENTICATED' });
@@ -49,24 +50,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     tokenStore.setOnUnauthenticated(() => dispatch({ type: 'UNAUTHENTICATED' }));
 
     async function restoreSession(): Promise<void> {
-      const { accessToken: access, refreshToken: refresh } = await tokenStore.loadPersisted();
-
-      if (!access || !refresh) {
+      const hasSession = await tokenStore.restorePersisted();
+      if (!hasSession) {
         dispatch({ type: 'UNAUTHENTICATED' });
         return;
       }
 
-      try {
-        const tokens = await apiRefreshTokens(refresh);
-        await tokenStore.persistTokens(tokens.accessToken, tokens.refreshToken);
-        dispatch({ type: 'AUTHENTICATED' });
-      } catch {
-        await tokenStore.clearPersisted();
-        dispatch({ type: 'UNAUTHENTICATED' });
+      // Offline or backend down: keep the session, requests will refresh it later.
+      const result = await refreshSession();
+      if (result === 'rejected') {
+        await expireSession();
+        return;
       }
+      dispatch({ type: 'AUTHENTICATED' });
     }
 
-    restoreSession();
+    void restoreSession();
   }, []);
 
   const login = useCallback(async (email: string, password: string): Promise<void> => {
@@ -83,8 +82,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await apiRegister(email, pseudo, password);
   }, []);
 
+  const value = useMemo(
+    () => ({ ...state, login, register, logout }),
+    [state, login, register, logout],
+  );
+
   return (
-    <AuthContext.Provider value={{ ...state, login, register, logout }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

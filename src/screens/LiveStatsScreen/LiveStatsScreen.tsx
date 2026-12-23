@@ -10,6 +10,7 @@ import type { LiveTeam, LiveActionKey, LiveActionCategory } from '../../data/liv
 import type { ActionKey } from '../../data/players';
 import { useLiveStats } from '../../context/LiveStatsContext';
 import { useMatch } from '../../context/MatchContext';
+import { useUndoLastEvent } from '../../hooks/useUndoLastEvent';
 import { FORMAT_CONFIG } from '../../data/matchFormat';
 import { getPositionColor, COLORS } from '../../constants/theme';
 import { styles } from './LiveStatsScreen.styles';
@@ -65,6 +66,9 @@ const LiveStatsScreen = ({ team }: Props) => {
   const { state: matchState, actions: matchActions } = useMatch();
   const { matchPlayers, availableLiberoIds, liberoReplacements, substitutionPairs, subHistory } = matchState;
   const cfg = FORMAT_CONFIG[matchState.format];
+  const { canUndo, undoLastEvent } = useUndoLastEvent();
+  // Set terminé (bannière affichée) : plus de saisie, elle s'ajouterait au set déjà gagné.
+  const setOver = matchState.setBannerVisible;
 
   const [target, setTarget] = useState<Target | null>(null);
   const [pendingAction, setPendingAction] = useState<LiveActionKey | null>(null);
@@ -89,7 +93,6 @@ const LiveStatsScreen = ({ team }: Props) => {
 
   // Joueurs du banc disponibles pour un remplacement (sélectionnés au roster,
   // hors terrain, hors libero).
-
   const benchPlayers = useMemo(() => {
     const liberoSet = new Set(availableLiberoIds);
     return matchPlayers.filter(p => !p.onCourt && !liberoSet.has(p.id));
@@ -142,7 +145,7 @@ const LiveStatsScreen = ({ team }: Props) => {
   };
 
   const record = useCallback((actionKey: LiveActionKey, zone: number | null, zoneStartValue: number | null) => {
-    if (!target) return;
+    if (!target || setOver) return;
     actions.addEvent({
       team:       target.team,
       playerId:   target.player.id,
@@ -167,10 +170,11 @@ const LiveStatsScreen = ({ team }: Props) => {
     }
     setPendingAction(null);
     setTarget(null);
-  }, [actions, matchActions, target]);
+  }, [actions, matchActions, target, setOver]);
 
   // Temps mort : événement neutre sans joueur (n'affecte ni score ni MatchContext).
   const handleTimeout = useCallback((side: LiveTeam) => {
+    if (setOver) return;
     actions.addEvent({
       team:       side,
       playerId:   0,
@@ -184,28 +188,7 @@ const LiveStatsScreen = ({ team }: Props) => {
     });
     setPendingAction(null);
     setTarget(null);
-  }, [actions, team.name]);
-
-  // L'action live a-t-elle modifié le score (donc dispatché dans MatchContext) ?
-  const didScore = (evTeam: LiveTeam, actionKey: LiveActionKey): boolean => {
-    if (evTeam === 'mine') return MINE_ACTION_MAP[actionKey] !== undefined;
-    const cat = LIVE_ACTION_BY_KEY[actionKey].category;
-    return cat === 'point' || cat === 'fault';
-  };
-
-  const handleUndo = () => {
-    const curSetEvents = state.sets[state.currentSet] ?? [];
-    const lastEv = curSetEvents[curSetEvents.length - 1];
-    actions.undo();
-    if (!lastEv) return;
-    if (isMalus(lastEv)) {
-      if (lastEv.malusAmount) {
-        matchActions.revertMalus({ target: lastEv.team === 'mine' ? 'me' : 'opp', amount: lastEv.malusAmount });
-      }
-      return;
-    }
-    if (didScore(lastEv.team, lastEv.actionKey)) matchActions.undo();
-  };
+  }, [actions, team.name, setOver]);
 
   const handleAction = (actionKey: LiveActionKey) => {
     if (!target) return;
@@ -260,6 +243,7 @@ const LiveStatsScreen = ({ team }: Props) => {
         key={zone}
         style={[styles.courtCell, { borderColor: `${player.color}88`, backgroundColor: `${player.color}1a` }]}
         onPress={() => setTarget({ team: courtTeam, player, pos: zone })}
+        disabled={setOver}
         onLongPress={courtTeam === 'mine' && !availableLiberoIds.includes(player.id) ? () => setSubFor(player) : undefined}
         activeOpacity={0.7}
       >
@@ -304,6 +288,7 @@ const LiveStatsScreen = ({ team }: Props) => {
             <TouchableOpacity
               style={styles.oppBtn}
               onPress={() => setTarget({ team: 'opp', player: OPPONENT, pos: null })}
+              disabled={setOver}
               activeOpacity={0.7}
             >
               <Text style={styles.oppBtnText}>Adversaire</Text>
@@ -395,7 +380,9 @@ const LiveStatsScreen = ({ team }: Props) => {
       {/* ── Footer : dernière saisie + rotation + undo ── */}
       <View style={styles.footer}>
         <Text style={styles.footerText} numberOfLines={1}>
-          {last && isTimeout(last)
+          {setOver
+            ? 'Set terminé — démarre le set suivant'
+            : last && isTimeout(last)
             ? `Temps mort — ${last.playerName}`
             : last && isMalus(last)
             ? `Malus -${last.malusAmount ?? 0} — ${last.playerName}`
@@ -428,9 +415,9 @@ const LiveStatsScreen = ({ team }: Props) => {
           </>
         )}
         <TouchableOpacity
-          style={[styles.undoBtn, curSetEvents.length === 0 && styles.undoBtnDisabled]}
-          onPress={handleUndo}
-          disabled={curSetEvents.length === 0}
+          style={[styles.undoBtn, !canUndo && styles.undoBtnDisabled]}
+          onPress={undoLastEvent}
+          disabled={!canUndo}
           activeOpacity={0.7}
         >
           <Text style={styles.undoBtnText}>↩ Annuler</Text>
