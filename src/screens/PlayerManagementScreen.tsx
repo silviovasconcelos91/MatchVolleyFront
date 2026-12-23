@@ -26,6 +26,10 @@ const PRESET_COLORS = ['#4fc3f7','#81c784','#ffb74d','#f06292','#ce93d8','#4db6a
 
 const emptyPlayerForm = (): PlayerForm =>
   ({ name: '', numero: '', teamIds: [], roles: [] });
+// Limites du backend (400 au-delà).
+const MAX_NAME_LENGTH = 255;
+const MAX_CITY_LENGTH = 100;
+
 const emptyTeamForm = (): TeamForm => ({ name: '', city: '', logoColor: PRESET_COLORS[0] });
 
 type Props = { onClose: () => void };
@@ -407,7 +411,7 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
                 <Text style={styles.fieldLabel}>Nom complet *</Text>
                 <TextInput style={styles.input} value={playerForm.name}
                   onChangeText={v => setPlayerForm(f => ({ ...f, name: v }))}
-                  placeholder="ex: Léa Martin" placeholderTextColor={COLORS.textDark} autoCapitalize="words" />
+                  maxLength={MAX_NAME_LENGTH} placeholder="ex: Léa Martin" placeholderTextColor={COLORS.textDark} autoCapitalize="words" />
 
                 <Text style={styles.fieldLabel}>Numéro *</Text>
                 <TextInput style={styles.input} value={playerForm.numero}
@@ -502,12 +506,12 @@ const PlayerManagementScreen = ({ onClose }: Props) => {
                 <Text style={styles.fieldLabel}>Nom *</Text>
                 <TextInput style={styles.input} value={teamForm.name}
                   onChangeText={v => setTeamForm(f => ({ ...f, name: v }))}
-                  placeholder="ex: Toulouse Volley" placeholderTextColor={COLORS.textDark} autoCapitalize="words" />
+                  maxLength={MAX_NAME_LENGTH} placeholder="ex: Toulouse Volley" placeholderTextColor={COLORS.textDark} autoCapitalize="words" />
 
                 <Text style={styles.fieldLabel}>Ville *</Text>
                 <TextInput style={styles.input} value={teamForm.city}
                   onChangeText={v => setTeamForm(f => ({ ...f, city: v }))}
-                  placeholder="ex: Toulouse" placeholderTextColor={COLORS.textDark} autoCapitalize="words" />
+                  maxLength={MAX_CITY_LENGTH} placeholder="ex: Toulouse" placeholderTextColor={COLORS.textDark} autoCapitalize="words" />
 
                 <Text style={styles.fieldLabel}>Couleur</Text>
                 <View style={styles.colorPicker}>

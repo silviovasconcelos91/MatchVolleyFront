@@ -21,6 +21,22 @@ type RefreshBody = { data: { accessToken: string; refreshToken: string } };
 export type RefreshResult = 'refreshed' | 'rejected' | 'unavailable';
 
 const REJECTED_STATUSES = new Set([400, 401, 403, 404]);
+const OTHER_TAB_DELAY_MS = 500;
+
+// 409 = refresh token unknown, expired or already used (single use).
+// Web tabs share the stored tokens. When two tabs refresh at the same time only one succeeds:
+// the other one gets a 409 and must pick up the tokens the first one has just stored.
+async function adoptTokensFromOtherTab(usedToken: string): Promise<RefreshResult> {
+  await new Promise(resolve => setTimeout(resolve, OTHER_TAB_DELAY_MS));
+  // Logged out (or logged in again) while waiting.
+  if (tokenStore.getTokens().refreshToken !== usedToken) return 'unavailable';
+  const account = tokenStore.getAccount();
+  const found = await tokenStore.restorePersisted();
+  const renewed = found
+    && tokenStore.getTokens().refreshToken !== usedToken
+    && tokenStore.getAccount() === account;
+  return renewed ? 'refreshed' : 'rejected';
+}
 
 async function requestRefresh(): Promise<RefreshResult> {
   const { refreshToken } = tokenStore.getTokens();
@@ -31,6 +47,7 @@ async function requestRefresh(): Promise<RefreshResult> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
     });
+    if (res.status === 409) return await adoptTokensFromOtherTab(refreshToken);
     if (!res.ok) return REJECTED_STATUSES.has(res.status) ? 'rejected' : 'unavailable';
     const body = await res.json() as RefreshBody;
     // Logged out (or logged in again) while the request was in flight: drop these tokens.

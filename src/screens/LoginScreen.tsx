@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { validateCredentials } from '../data/authValidation';
 import AuthForm, { AuthField, PasswordField } from '../components/AuthForm';
 
 type Props = {
@@ -19,9 +18,7 @@ export default function LoginScreen({ onSwitchToRegister }: Props) {
       setError('Email et mot de passe requis');
       return;
     }
-    const invalid = validateCredentials(email, password);
-    setError(invalid);
-    if (invalid) return;
+    setError(null);
 
     setLoading(true);
     try {

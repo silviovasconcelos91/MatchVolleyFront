@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { validateCredentials } from '../data/authValidation';
+import { validateRegistration } from '../data/authValidation';
 import AuthForm, { AuthField, PasswordField } from '../components/AuthForm';
 
 type Props = {
@@ -20,7 +20,7 @@ export default function RegisterScreen({ onSwitchToLogin }: Props) {
       setError('Tous les champs sont requis');
       return;
     }
-    const invalid = validateCredentials(email, password);
+    const invalid = validateRegistration(email, pseudo, password);
     setError(invalid);
     if (invalid) return;
 
